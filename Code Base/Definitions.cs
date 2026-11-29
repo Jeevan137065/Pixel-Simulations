@@ -571,5 +571,29 @@ namespace Pixel_Simulations
             }
         }
     }
+
+    public struct PassContext
+    {
+        public GraphicsDevice Device;
+        public Camera Camera;
+        public bool EnableParallax;
+        public float ParallaxStrength;
+        public WindWaveSample Wind;
+
+        public static PassContext Create(GameState state, GameTime gameTime = null)
+        {
+            float totalSec = gameTime != null ? (float)gameTime.TotalGameTime.TotalSeconds : 0f;
+            return new PassContext
+            {
+                Device = state._gd,
+                Camera = state.GameCamera,
+                EnableParallax = state.IsDebug(GameBool.EnableParallax),
+                ParallaxStrength = state.ParallaxStrength,
+                Wind = state.Weather != null
+                    ? state.Weather.SampleWindWave(totalSec, 12.0f)
+                    : new WindWaveSample { Direction = new Vector2(1, 0), Velocity = 2.5f, GustAmplitude = 6f, TimeStepped = totalSec }
+            };
+        }
+    }
 }
 

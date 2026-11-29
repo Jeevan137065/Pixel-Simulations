@@ -1,58 +1,280 @@
 [
-  {
-                "ID": "tpl_doorway",
-                "Name": "Doorway Trigger",
-                "Category": "Building",
-                "Description": "Attaches directional transition triggers to entrance cutouts",
-                "Properties": {
-                    "TriggerType": { "Type": 0, "Value": "Doorway" },
-                    "EntryDir":    { "Type": 0, "Value": "North" },
-                    "ExitDir":     { "Type": 0, "Value": "South" }
-                }
+    {
+        "ID": "tpl_doorway",
+        "Name": "Doorway Trigger",
+        "Category": "Building",
+        "Description": "Attaches directional transition triggers to entrance cutouts",
+        "Properties": {
+            "TriggerType": {
+                "Type": 0,
+                "Value": "Doorway"
             },
-            {
-                "ID": "tpl_building_facade",
-                "Name": "Facade Building",
-                "Category": "Building",
-                "Description": "Configures building facade roof culling and interior states",
-                "Properties": {
-                    "Type":         { "Type": 0, "Value": "Building" },
-                    "PlayerInside": { "Type": 3, "Value": "False" }
-                }
+            "EntryDir": {
+                "Type": 0,
+                "Value": "North"
             },
-            {
-                "ID": "tpl_foliage_tree",
-                "Name": "Tree / Foliage",
-                "Category": "Nature",
-                "Description": "Configures wind sway, seasonal foliage, and fruit yields",
-                "Properties": {
-                    "Type":     { "Type": 0, "Value": "Tree" },
-                    "Chopped":  { "Type": 3, "Value": "False" },
-                    "HasFruit": { "Type": 3, "Value": "False" },
-                    "HasMoss":  { "Type": 3, "Value": "False" }
-                }
-            },
-            {
-                "ID": "tpl_light_emitter",
-                "Name": "Dynamic Light Source",
-                "Category": "Lighting",
-                "Description": "Parameters for point or extruded spotlighting",
-                "Properties": {
-                    "Color":     { "Type": 0, "Value": "255,220,150,255" },
-                    "Intensity": { "Type": 2, "Value": "1.0" },
-                    "Flicker":   { "Type": 3, "Value": "False" }
-                }
-            },
-            {
-                "ID": "tpl_reflection_surface",
-                "Name": "Reflection Mirror / Water",
-                "Category": "Shading",
-                "Description": "Planar reflection parameters",
-                "Properties": {
-                    "Direction":   { "Type": 3, "Value": "True" },
-                    "Blur":        { "Type": 2, "Value": "1.5" },
-                    "RippleSpeed": { "Type": 2, "Value": "0.5" },
-                    "Tint":        { "Type": 0, "Value": "128,180,255,200" }
-                }
+            "ExitDir": {
+                "Type": 0,
+                "Value": "South"
             }
+        }
+    },
+    {
+        "ID": "tpl_building_facade",
+        "Name": "Facade Building",
+        "Category": "Building",
+        "Description": "Configures building facade roof culling and interior states",
+        "Properties": {
+            "Type": {
+                "Type": 0,
+                "Value": "Building"
+            },
+            "PlayerInside": {
+                "Type": 3,
+                "Value": "False"
+            }
+        }
+    },
+    {
+        "ID": "tpl_foliage_tree",
+        "Name": "Tree / Foliage",
+        "Category": "Nature",
+        "Description": "Configures wind sway, seasonal foliage, and fruit yields",
+        "Properties": {
+            "Type": {
+                "Type": 0,
+                "Value": "Tree"
+            },
+            "Chopped": {
+                "Type": 3,
+                "Value": "False"
+            },
+            "HasFruit": {
+                "Type": 3,
+                "Value": "False"
+            },
+            "HasMoss": {
+                "Type": 3,
+                "Value": "False"
+            }
+        }
+    },
+    {
+        "ID": "tpl_light_emitter",
+        "Name": "Dynamic Light Source",
+        "Category": "Lighting",
+        "Description": "Parameters for point or extruded spotlighting",
+        "Properties": {
+            "Color": {
+                "Type": 0,
+                "Value": "255,220,150,255"
+            },
+            "Intensity": {
+                "Type": 2,
+                "Value": "1.0"
+            },
+            "Flicker": {
+                "Type": 3,
+                "Value": "False"
+            }
+        }
+    },
+    {
+        "ID": "tpl_reflection_surface",
+        "Name": "Reflection Mirror / Water",
+        "Category": "Shading",
+        "Description": "Planar reflection parameters",
+        "Properties": {
+            "Direction": {
+                "Type": 3,
+                "Value": "True"
+            },
+            "Blur": {
+                "Type": 2,
+                "Value": "1.5"
+            },
+            "RippleSpeed": {
+                "Type": 2,
+                "Value": "0.5"
+            },
+            "Tint": {
+                "Type": 0,
+                "Value": "128,180,255,200"
+            }
+        }
+    },
+    {
+        "ID": "Wall A",
+        "Name": "Wall_Collision",
+        "Category": "Building",
+        "Description": "",
+        "Properties": {
+            "CollisionSides": {
+                "Type": 0,
+                "Value": "Bottom"
+            }
+        }
+    },
+    {
+        "ID": "tpl_custom_7",
+        "Name": "Fence",
+        "Category": "Building",
+        "Description": "",
+        "Properties": {
+            "CollisionSides": {
+                "Type": 0,
+                "Value": "Bottom"
+            },
+            "CanVault": {
+                "Type": 3,
+                "Value": "True"
+            }
+        }
+    },
+
+
+    {
+        "ID": "light_street_lamp",
+        "Name": "Street Lamp",
+        "Category": "Lighting",
+        "Description": "Elevated warm light pole with casting shadows",
+        "Properties": {
+            "HasLight": {
+                "Type": 3,
+                "Value": "True"
+            },
+            "HeightZ": {
+                "Type": 2,
+                "Value": "64"
+            },
+            "Radius": {
+                "Type": 2,
+                "Value": "160"
+            },
+            "Intensity": {
+                "Type": 2,
+                "Value": "1.4"
+            },
+            "LightColor": {
+                "Type": 0,
+                "Value": "255,220,140"
+            },
+            "CastShadows": {
+                "Type": 3,
+                "Value": "True"
+            },
+            "IsFlickering": {
+                "Type": 3,
+                "Value": "False"
+            }
+        }
+    },
+    {
+        "ID": "light_campfire",
+        "Name": "Campfire",
+        "Category": "Lighting",
+        "Description": "Ground-level flickering fire with dynamic intensity",
+        "Properties": {
+            "HasLight": {
+                "Type": 3,
+                "Value": "True"
+            },
+            "HeightZ": {
+                "Type": 2,
+                "Value": "8"
+            },
+            "Radius": {
+                "Type": 2,
+                "Value": "120"
+            },
+            "Intensity": {
+                "Type": 2,
+                "Value": "1.5"
+            },
+            "LightColor": {
+                "Type": 0,
+                "Value": "255,130,40"
+            },
+            "CastShadows": {
+                "Type": 3,
+                "Value": "True"
+            },
+            "IsFlickering": {
+                "Type": 3,
+                "Value": "True"
+            }
+        }
+    },
+    {
+        "ID": "light_wall_torch",
+        "Name": "Wall Torch",
+        "Category": "Lighting",
+        "Description": "Mid-height flickering torch for building walls",
+        "Properties": {
+            "HasLight": {
+                "Type": 3,
+                "Value": "True"
+            },
+            "HeightZ": {
+                "Type": 2,
+                "Value": "32"
+            },
+            "Radius": {
+                "Type": 2,
+                "Value": "95"
+            },
+            "Intensity": {
+                "Type": 2,
+                "Value": "1.2"
+            },
+            "LightColor": {
+                "Type": 0,
+                "Value": "255,160,60"
+            },
+            "CastShadows": {
+                "Type": 3,
+                "Value": "True"
+            },
+            "IsFlickering": {
+                "Type": 3,
+                "Value": "True"
+            }
+        }
+    },
+    {
+        "ID": "light_window_glow",
+        "Name": "Window Glow",
+        "Category": "Lighting",
+        "Description": "Soft interior light spilling through windows",
+        "Properties": {
+            "HasLight": {
+                "Type": 3,
+                "Value": "True"
+            },
+            "HeightZ": {
+                "Type": 2,
+                "Value": "24"
+            },
+            "Radius": {
+                "Type": 2,
+                "Value": "70"
+            },
+            "Intensity": {
+                "Type": 2,
+                "Value": "0.9"
+            },
+            "LightColor": {
+                "Type": 0,
+                "Value": "255,230,160"
+            },
+            "CastShadows": {
+                "Type": 3,
+                "Value": "False"
+            },
+            "IsFlickering": {
+                "Type": 3,
+                "Value": "False"
+            }
+        }
+    }
 ]

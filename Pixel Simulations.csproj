@@ -14,6 +14,12 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Assets\Animations\Hero.char" />
+    <None Remove="Content\CleanZoom.fx" />
+    <None Remove="Content\DebugChannel.fx" />
+    <None Remove="Content\PaletteSwap.fx" />
+    <None Remove="Content\ReflectionShader.fx" />
+    <None Remove="Content\StillWater.fx" />
+    <None Remove="Content\Test.fx" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Icon.ico" />

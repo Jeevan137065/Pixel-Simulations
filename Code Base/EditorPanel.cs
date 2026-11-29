@@ -626,132 +626,204 @@ namespace Pixel_Simulations.Editor
             // =========================================================================
             if (_activeTab == "Properties")
             {
-                // 1. QUICK TEMPLATES BAR (Populated dynamically from TagManager + Doorway shortcut)
-                var presetsRow = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 8f, PanelBackground = Color.Transparent };
-                presetsRow.AddChild(new UILabel { Text = "Templates:", TextColor = Color.Yellow });
+                float workspaceWidth = _activeWorkspace.Size.X - 10;
 
-                // One-click Doorway Preset
-                var btnInteriorDoor = new UIButton { Size = new Vector2(130, 24), Text = "+ Doorway Cutaway", BackgroundColor = Color.DarkMagenta };
-                btnInteriorDoor.OnClick = () => {
-                    obj.Properties["TriggerType"] = new MapProperty(PropertyType.String, "Doorway");
-                    obj.Properties["EntryDir"] = new MapProperty(PropertyType.String, "North");
-                    obj.Properties["ExitDir"] = new MapProperty(PropertyType.String, "South");
-                    obj.AddTag(SystemTags.WARP_INTERIOR);
-                    _needsInspectorRebuild = true;
-                };
+                // 1. TEMPLATES CATALOG (STRICTLY LOADED DATA)
+                var templatesHeader = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 8f, PanelBackground = Color.Transparent };
+                templatesHeader.AddChild(new UILabel { Text = "TEMPLATES", TextColor = Color.Yellow });
 
-                var btnMapWarp = new UIButton { Size = new Vector2(130, 24), Text = "+ Map Transition", BackgroundColor = Color.DarkCyan };
-                btnMapWarp.OnClick = () => {
-                    obj.Properties["TargetMap"] = new MapProperty(PropertyType.String, "Town_Map");
-                    obj.Properties["TargetSpawn"] = new MapProperty(PropertyType.String, "Spawn_Entrance");
-                    obj.AddTag(SystemTags.WARP_MAP);
-                    _needsInspectorRebuild = true;
-                };
-
-                presetsRow.AddChild(btnInteriorDoor);
-                presetsRow.AddChild(btnMapWarp);
-
-                // Dynamic buttons from property_templates.json
-                foreach (var tpl in _editorState.TagManager.PropertyTemplates.Values)
+                if (obj.Properties.Count > 0)
                 {
-                    string tplId = tpl.ID;
-                    var tplBtn = new UIButton
+                    var btnClear = new UIButton { Size = new Vector2(75, 20), Text = "Clear All", BackgroundColor = Color.DarkRed };
+                    btnClear.OnClick = () => { obj.Properties.Clear(); _needsInspectorRebuild = true; };
+                    templatesHeader.AddChild(btnClear);
+                }
+                _activeWorkspace.AddChild(templatesHeader);
+
+                // Group templates by their authored Category (Lighting, Mechanics, Doorways, etc.)
+                var loadedTemplates = _editorState.TagManager.PropertyTemplates.Values.ToList();
+                if (loadedTemplates.Count > 0)
+                {
+                    var templatePillsFlow = new UIFlowPanel
                     {
-                        Size = new Vector2(110, 24),
-                        Text = $"+ {tpl.Name}",
-                        BackgroundColor = Color.DarkSlateGray
+                        Size = new Vector2(workspaceWidth, 24),
+                        BackgroundColor = Color.Transparent,
+                        SpacingX = 6f,
+                        SpacingY = 4f,
+                        Padding = 0f
                     };
-                    tplBtn.OnClick = () => {
-                        _editorState.TagManager.ApplyTemplate(obj, tplId);
-                        _needsInspectorRebuild = true;
-                    };
-                    presetsRow.AddChild(tplBtn);
+
+                    foreach (var tpl in loadedTemplates)
+                    {
+                        string tplId = tpl.ID;
+                        Color btnColor = tpl.Category.Equals("Lighting", StringComparison.OrdinalIgnoreCase)
+                            ? new Color(85, 65, 20)
+                            : new Color(35, 45, 60);
+
+                        var btn = new UIButton
+                        {
+                            Size = new Vector2(UITheme.DefaultFont.MeasureString(tpl.Name).X + 16, 22),
+                            Text = tpl.Name,
+                            BackgroundColor = btnColor,
+                            BorderColor = Color.DarkGray
+                        };
+                        btn.OnClick = () => {
+                            _editorState.TagManager.ApplyTemplate(obj, tplId);
+                            _needsInspectorRebuild = true;
+                        };
+                        templatePillsFlow.AddChild(btn);
+                    }
+                    _activeWorkspace.AddChild(templatePillsFlow);
+                }
+                else
+                {
+                    _activeWorkspace.AddChild(new UILabel { Text = "No property templates found in property_templates.json", TextColor = Color.Gray });
                 }
 
-                var btnClearProps = new UIButton { Size = new Vector2(80, 24), Text = "Clear All", BackgroundColor = Color.DarkRed };
-                btnClearProps.OnClick = () => { obj.Properties.Clear(); _needsInspectorRebuild = true; };
-                presetsRow.AddChild(btnClearProps);
+                _activeWorkspace.AddChild(new UIPanel { Size = new Vector2(workspaceWidth, 1), BackgroundColor = Color.DarkGray * 0.4f, BorderColor = Color.Transparent });
 
-                _activeWorkspace.AddChild(presetsRow);
-                _activeWorkspace.AddChild(new UIPanel { Size = new Vector2(w, 1), BackgroundColor = Color.DarkGray * 0.4f, BorderColor = Color.Transparent });
+                // 2. ATTACHED INSTANCE PROPERTIES TABLE
+                var propsHeader = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 8f, PanelBackground = Color.Transparent };
+                propsHeader.AddChild(new UILabel { Text = $"ATTACHED PROPERTIES ({obj.Properties.Count})", TextColor = Color.Cyan });
+                _activeWorkspace.AddChild(propsHeader);
 
-
-                // 2. ADD PROPERTY CONTROLS (Spacious Row)
-                var addRow = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 8f, PanelBackground = Color.Black * 0.3f, Padding = 6f };
-                var keyInp = new UITextBox { Size = new Vector2(140, 24), Placeholder = "Property Key...", Text = _newPropKey };
-                keyInp.OnTextChanged = (t) => _newPropKey = t;
-
-                var typeBtn = new UIButton { Size = new Vector2(80, 24), Text = _newPropType.ToString(), BackgroundColor = Color.DarkSlateGray };
-                typeBtn.OnClick = () => {
-                    _newPropType = (PropertyType)(((int)_newPropType + 1) % 4);
-                    typeBtn.Text = _newPropType.ToString();
+                var propsScroll = new UIStackPanel
+                {
+                    Direction = StackDirection.Vertical,
+                    Size = new Vector2(workspaceWidth, 120),
+                    AutoSize = false,
+                    ClipToBounds = true,
+                    PanelBackground = new Color(10, 12, 16),
+                    BorderColor = new Color(30, 36, 48),
+                    Spacing = 4f,
+                    Padding = 6f
                 };
 
-                var valInp = new UITextBox { Size = new Vector2(180, 24), Placeholder = "Default Value...", Text = _newPropValue };
-                valInp.OnTextChanged = (t) => _newPropValue = t;
+                foreach (var kvp in obj.Properties.ToList())
+                {
+                    string safeKey = kvp.Key;
+                    var pData = kvp.Value;
+                    var row = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 8f, PanelBackground = Color.Black * 0.3f, Padding = 3f };
 
-                var addBtn = new UIButton { Size = new Vector2(90, 24), Text = "+ Add Prop", BackgroundColor = Color.DarkGreen };
-                addBtn.OnClick = () => {
+                    // Key Name
+                    row.AddChild(new UILabel { Text = safeKey, TextColor = Color.White, Size = new Vector2(140, 22) });
+
+                    // Type Tag
+                    string typeTag = pData.Type switch
+                    {
+                        PropertyType.Integer => "[Int]",
+                        PropertyType.Float => "[Float]",
+                        PropertyType.Boolean => "[Bool]",
+                        _ => "[String]"
+                    };
+                    row.AddChild(new UILabel { Text = typeTag, TextColor = Color.DarkGoldenrod, Size = new Vector2(55, 22) });
+
+                    // Direct Value Editor (No placeholders)
+                    if (pData.Type == PropertyType.Boolean)
+                    {
+                        var btnBool = new UIButton
+                        {
+                            Size = new Vector2(140, 22),
+                            Text = pData.Value,
+                            BackgroundColor = pData.Value.Equals("True", StringComparison.OrdinalIgnoreCase) ? Color.DarkGreen : Color.DarkRed
+                        };
+                        btnBool.OnClick = () => {
+                            pData.Value = pData.Value.Equals("True", StringComparison.OrdinalIgnoreCase) ? "False" : "True";
+                            _needsInspectorRebuild = true;
+                        };
+                        row.AddChild(btnBool);
+                    }
+                    else
+                    {
+                        var valBox = new UITextBox { Size = new Vector2(240, 22), Text = pData.Value ?? "" };
+                        valBox.OnTextChanged = (val) => pData.Value = val;
+                        row.AddChild(valBox);
+                    }
+
+                    // Delete Button
+                    var btnDelete = new UIButton { Size = new Vector2(22, 22), Text = "X", BackgroundColor = Color.DarkRed };
+                    btnDelete.OnClick = () => { obj.Properties.Remove(safeKey); _needsInspectorRebuild = true; };
+                    row.AddChild(btnDelete);
+
+                    propsScroll.AddChild(row);
+                }
+
+                if (obj.Properties.Count == 0)
+                {
+                    propsScroll.AddChild(new UILabel { Text = "No custom properties attached. Click a template above or define one below.", TextColor = Color.Gray });
+                }
+                _activeWorkspace.AddChild(propsScroll);
+
+                // 3. INHERITED PREFAB DEFAULTS (READ-ONLY REFERENCE)
+                if (obj is PropObject propObj)
+                {
+                    var pfab = _editorState.PrefabManager.GetPrefab(propObj.PrefabID);
+                    if (pfab != null && pfab.Properties.Count > 0)
+                    {
+                        var pfabHeader = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 6f, PanelBackground = Color.Transparent };
+                        pfabHeader.AddChild(new UILabel { Text = $"PREFAB DEFAULTS ({pfab.ID})", TextColor = Color.DarkCyan });
+                        _activeWorkspace.AddChild(pfabHeader);
+
+                        var pfabFlow = new UIFlowPanel { Size = new Vector2(workspaceWidth, 20), BackgroundColor = Color.Transparent, SpacingX = 12f, SpacingY = 2f };
+                        foreach (var pKvp in pfab.Properties)
+                        {
+                            // Only show if not overridden by instance
+                            if (!obj.Properties.ContainsKey(pKvp.Key))
+                            {
+                                pfabFlow.AddChild(new UILabel { Text = $"{pKvp.Key}: {pKvp.Value.Value}", TextColor = Color.Gray });
+                            }
+                        }
+                        _activeWorkspace.AddChild(pfabFlow);
+                    }
+                }
+
+                _activeWorkspace.AddChild(new UIPanel { Size = new Vector2(workspaceWidth, 1), BackgroundColor = Color.DarkGray * 0.4f, BorderColor = Color.Transparent });
+
+                // 4. ADD NEW PROPERTY CONTROL (CLEAN LABELS, NO PLACEHOLDERS)
+                var addSection = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 8f, PanelBackground = Color.Black * 0.4f, Padding = 6f };
+
+                addSection.AddChild(new UILabel { Text = "Key:", TextColor = Color.LightGray });
+                var keyInput = new UITextBox { Size = new Vector2(130, 24), Text = _newPropKey };
+                keyInput.OnTextChanged = (t) => _newPropKey = t;
+                addSection.AddChild(keyInput);
+
+                addSection.AddChild(new UILabel { Text = "Type:", TextColor = Color.LightGray });
+                var typeSelector = new UIButton { Size = new Vector2(70, 24), Text = _newPropType.ToString(), BackgroundColor = Color.DarkSlateGray };
+                typeSelector.OnClick = () => {
+                    _newPropType = (PropertyType)(((int)_newPropType + 1) % 4);
+                    typeSelector.Text = _newPropType.ToString();
+                    // Set type-appropriate initial value
+                    if (_newPropType == PropertyType.Boolean) _newPropValue = "False";
+                    else if (_newPropType == PropertyType.Integer || _newPropType == PropertyType.Float) _newPropValue = "0";
+                    else _newPropValue = "";
+                    _needsInspectorRebuild = true;
+                };
+                addSection.AddChild(typeSelector);
+
+                addSection.AddChild(new UILabel { Text = "Value:", TextColor = Color.LightGray });
+                var valInput = new UITextBox { Size = new Vector2(160, 24), Text = _newPropValue };
+                valInput.OnTextChanged = (t) => _newPropValue = t;
+                addSection.AddChild(valInput);
+
+                var btnAdd = new UIButton { Size = new Vector2(65, 24), Text = "+ Add", BackgroundColor = Color.DarkGreen };
+                btnAdd.OnClick = () => {
                     if (!string.IsNullOrWhiteSpace(_newPropKey))
                     {
-                        string finalVal = _newPropValue;
-                        if (_newPropType == PropertyType.Boolean && string.IsNullOrWhiteSpace(finalVal)) finalVal = "False";
-                        obj.Properties[_newPropKey.Trim()] = new MapProperty(_newPropType, finalVal);
+                        string key = _newPropKey.Trim();
+                        string val = _newPropValue;
+                        if (_newPropType == PropertyType.Boolean && string.IsNullOrWhiteSpace(val)) val = "False";
+                        if ((_newPropType == PropertyType.Integer || _newPropType == PropertyType.Float) && string.IsNullOrWhiteSpace(val)) val = "0";
+
+                        obj.Properties[key] = new MapProperty(_newPropType, val);
                         _newPropKey = "";
                         _newPropValue = "";
                         _needsInspectorRebuild = true;
                     }
                 };
+                addSection.AddChild(btnAdd);
 
-                addRow.AddChild(new UILabel { Text = "New:" });
-                addRow.AddChild(keyInp);
-                addRow.AddChild(typeBtn);
-                addRow.AddChild(valInp);
-                addRow.AddChild(addBtn);
-                _activeWorkspace.AddChild(addRow);
-
-                // 3. SCROLLABLE PROPERTIES TABLE
-                var propsScroll = new UIStackPanel { Direction = StackDirection.Vertical, Size = new Vector2(w, 130), AutoSize = false, ClipToBounds = true, PanelBackground = Color.Transparent, Spacing = 4f };
-                foreach (var kvp in obj.Properties.ToList())
-                {
-                    string safeKey = kvp.Key;
-                    var row = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 8f, PanelBackground = Color.Black * 0.25f, Padding = 4f };
-
-                    // Key Label
-                    row.AddChild(new UILabel { Text = safeKey, TextColor = Color.LightGray, Size = new Vector2(140, 20) });
-
-                    // Type Badge
-                    row.AddChild(new UILabel { Text = $"[{kvp.Value.Type}]", TextColor = Color.DarkGoldenrod, Size = new Vector2(65, 20) });
-
-                    // Value Control
-                    if (kvp.Value.Type == PropertyType.Boolean)
-                    {
-                        var boolBtn = new UIButton { Size = new Vector2(120, 22), Text = kvp.Value.Value, BackgroundColor = kvp.Value.Value == "True" ? Color.DarkGreen : Color.DarkRed };
-                        boolBtn.OnClick = () => {
-                            kvp.Value.Value = kvp.Value.Value == "True" ? "False" : "True";
-                            _needsInspectorRebuild = true;
-                        };
-                        row.AddChild(boolBtn);
-                    }
-                    else
-                    {
-                        var valBox = new UITextBox { Size = new Vector2(240, 22), Text = kvp.Value.Value };
-                        valBox.OnTextChanged = (t) => kvp.Value.Value = t;
-                        row.AddChild(valBox);
-                    }
-
-                    // Delete
-                    var delBtn = new UIButton { Size = new Vector2(24, 22), Text = "X", BackgroundColor = Color.DarkRed };
-                    delBtn.OnClick = () => { obj.Properties.Remove(safeKey); _needsInspectorRebuild = true; };
-                    row.AddChild(delBtn);
-
-                    propsScroll.AddChild(row);
-                }
-
-                if (obj.Properties.Count == 0) propsScroll.AddChild(new UILabel { Text = "No properties defined. Click a preset above or add one manually.", TextColor = Color.Gray });
-                _activeWorkspace.AddChild(propsScroll);
+                _activeWorkspace.AddChild(addSection);
             }
-
             // =========================================================================
             // TAB 2: INFO & BASE TRANSFORM
             // =========================================================================

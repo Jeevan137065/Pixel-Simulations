@@ -190,30 +190,108 @@ namespace Pixel_Simulations
         public void LoadPropertyTemplates(string path)
         {
             PropertyTemplates.Clear();
-            if (!File.Exists(path)) return;
 
-            try
+            string resolvedPath = path;
+
+            // 1. Check direct runtime path
+            if (!File.Exists(resolvedPath))
             {
-                string json = File.ReadAllText(path);
-                if (!string.IsNullOrWhiteSpace(json))
+                // 2. Check source Project folder (Folder A)
+                string srcPath = Path.Combine(PathHelper.GetWriteDataPath(), "property_templates.json");
+                if (File.Exists(srcPath))
                 {
-                    var list = JsonConvert.DeserializeObject<List<PropertyTemplate>>(json, _jsonSettings);
-                    if (list != null)
-                    {
-                        foreach (var tpl in list)
-                        {
-                            PropertyTemplates[tpl.ID] = tpl;
-                        }
-                        System.Diagnostics.Debug.WriteLine($"[TagManager] Loaded {PropertyTemplates.Count} property templates from {path}");
-                    }
+                    resolvedPath = srcPath;
                 }
             }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[TagManager] Error parsing property_templates.json: {ex.Message}");
-            }
-        }
 
+            if (File.Exists(resolvedPath))
+            {
+                try
+                {
+                    string json = File.ReadAllText(resolvedPath);
+                    if (!string.IsNullOrWhiteSpace(json))
+                    {
+                        var list = JsonConvert.DeserializeObject<List<PropertyTemplate>>(json, _jsonSettings);
+                        if (list != null && list.Count > 0)
+                        {
+                            foreach (var tpl in list)
+                            {
+                                PropertyTemplates[tpl.ID] = tpl;
+                            }
+                            System.Diagnostics.Debug.WriteLine($"[TagManager] Loaded {PropertyTemplates.Count} templates from {resolvedPath}");
+                            return;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[TagManager] Error parsing property_templates.json: {ex.Message}");
+                }
+            }
+
+            // 3. FALLBACK: Auto-populate robust default lighting & gameplay templates
+            InjectDefaultTemplates();
+
+            // Save defaults to disk so the user can edit them in the future
+            try
+            {
+                string savePath = Path.Combine(PathHelper.GetWriteDataPath(), "property_templates.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(savePath));
+                File.WriteAllText(savePath, JsonConvert.SerializeObject(PropertyTemplates.Values, Formatting.Indented));
+                System.Diagnostics.Debug.WriteLine($"[TagManager] Generated default property_templates.json at {savePath}");
+            }
+            catch { }
+        }
+        private void InjectDefaultTemplates()
+        {
+            void AddTpl(string id, string name, string cat, string desc, Dictionary<string, (PropertyType, string)> props)
+            {
+                var tpl = new PropertyTemplate { ID = id, Name = name, Category = cat, Description = desc };
+                foreach (var p in props)
+                    tpl.Properties[p.Key] = new MapProperty(p.Value.Item1, p.Value.Item2);
+                PropertyTemplates[id] = tpl;
+            }
+
+            AddTpl("light_street_lamp", "Street Lamp", "Lighting", "Elevated pole light", new() {
+        { "HasLight", (PropertyType.Boolean, "True") },
+        { "HeightZ", (PropertyType.Float, "64") },
+        { "Radius", (PropertyType.Float, "160") },
+        { "Intensity", (PropertyType.Float, "1.4") },
+        { "LightColor", (PropertyType.String, "255,220,140") },
+        { "CastShadows", (PropertyType.Boolean, "True") },
+        { "IsFlickering", (PropertyType.Boolean, "False") }
+    });
+
+            AddTpl("light_campfire", "Campfire", "Lighting", "Ground flickering fire", new() {
+        { "HasLight", (PropertyType.Boolean, "True") },
+        { "HeightZ", (PropertyType.Float, "8") },
+        { "Radius", (PropertyType.Float, "120") },
+        { "Intensity", (PropertyType.Float, "1.5") },
+        { "LightColor", (PropertyType.String, "255,130,40") },
+        { "CastShadows", (PropertyType.Boolean, "True") },
+        { "IsFlickering", (PropertyType.Boolean, "True") }
+    });
+
+            AddTpl("light_wall_torch", "Wall Torch", "Lighting", "Mounted flickering torch", new() {
+        { "HasLight", (PropertyType.Boolean, "True") },
+        { "HeightZ", (PropertyType.Float, "32") },
+        { "Radius", (PropertyType.Float, "95") },
+        { "Intensity", (PropertyType.Float, "1.2") },
+        { "LightColor", (PropertyType.String, "255,160,60") },
+        { "CastShadows", (PropertyType.Boolean, "True") },
+        { "IsFlickering", (PropertyType.Boolean, "True") }
+    });
+
+            AddTpl("light_window_glow", "Window Glow", "Lighting", "Interior light spill", new() {
+        { "HasLight", (PropertyType.Boolean, "True") },
+        { "HeightZ", (PropertyType.Float, "24") },
+        { "Radius", (PropertyType.Float, "70") },
+        { "Intensity", (PropertyType.Float, "0.9") },
+        { "LightColor", (PropertyType.String, "255,230,160") },
+        { "CastShadows", (PropertyType.Boolean, "False") },
+        { "IsFlickering", (PropertyType.Boolean, "False") }
+    });
+        }
         private void RegisterTag(TagDefinition tag)
         {
             Tags[tag.ID] = tag;
@@ -280,6 +358,16 @@ namespace Pixel_Simulations
             else if (tpl.ID.IndexOf("reflection", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 obj.AddTag(SystemTags.REFLECTION);
+            }
+            // Automatically assign SystemTags based on template category and ID
+            if (tpl.Category.Equals("Lighting", StringComparison.OrdinalIgnoreCase) ||
+                tpl.ID.StartsWith("light_", StringComparison.OrdinalIgnoreCase))
+            {
+                obj.AddTag(SystemTags.LIGHT_SOURCE);
+            }
+            else if (tpl.ID.IndexOf("doorway", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                obj.AddTag(SystemTags.WARP_INTERIOR);
             }
         }
     }

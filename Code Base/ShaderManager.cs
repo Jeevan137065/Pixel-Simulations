@@ -72,14 +72,10 @@ namespace Pixel_Simulations
             Effects["RollingFog"] = content.Load<Effect>("RollingFog");
             Effects["ParticleUpdate"] = content.Load<Effect>("ParticleUpdate");
             Effects["CloudShadows"] = content.Load<Effect>("CloudShadows");
-            Effects["TestWeather"] = content.Load<Effect>("Test");
-            Effects["StillWater"] = content.Load<Effect>("StillWater");
-            Effects["ReflectionShader"] = content.Load<Effect>("ReflectionShader");
             Effects["WindTrails"] = content.Load<Effect>("WindTrails");
-            Effects["PaletteSwap"] = content.Load<Effect>("PaletteSwap");
-            Effects["DebugChannel"] = content.Load<Effect>("DebugChannel");
 
-            Effects["cleanZoomEffect"] = content.Load<Effect>("CleanZoom");
+            //Effects["CelestialLighting"] = content.Load<Effect>("CelestialLighting");
+            //Effects["PointLight"] = content.Load<Effect>("PointLight");
             Effects["ZDepthShader"] = content.Load<Effect>("ZDepth");
             // Assign your swirl/streak texture to it
             // Load all Textures
@@ -87,7 +83,6 @@ namespace Pixel_Simulations
             Effects["Gusting"].SetSafe("NoiseTexture", ns.Noises["Perlin"]);
             Effects["CloudShadows"].SetSafe("NoiseTexture", ns.Noises["Perlin"]);
             Effects["WindTrails"].SetSafe("NoiseTexture", ns.Noises["Streak"]);
-            Effects["TestWeather"].SetSafe("NoiseTexture", ns.Noises["Perlin"]);
             Effects["RollingFog"].SetSafe("NoiseTextureA", ns.Noises["Perlin"]);
             Effects["RollingFog"].SetSafe("NoiseTextureB", ns.Noises["Crater"]);
         }
@@ -356,23 +351,6 @@ namespace Pixel_Simulations
                     _manager.GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleStrip, _manager.FullScreenQuad, 0, 2);
                 }
             }
-            if (_manager.Effects.TryGetValue("TestWeather", out Effect test))
-            {
-
-                //_manager.GraphicsDevice.BlendState = BlendState.Opaque;
-
-                //// 2. Apply the shader
-                ////_manager.Effects["TestWeather"].CurrentTechnique.Passes[0].Apply();
-
-                //// 3. Draw the Quad! No SpriteBatch needed.
-                ////_manager.GraphicsDevice.DrawUserPrimitives(
-                //    PrimitiveType.TriangleStrip,
-                //    _manager.FullScreenQuad,
-                //    0,
-                //    2
-                //);
-            }
-
         }
     }
 

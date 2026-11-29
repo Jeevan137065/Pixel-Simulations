@@ -43,12 +43,6 @@
 /processorParam:TextureFormat=Color
 /build:BodySheet.png
 
-#begin CleanZoom.fx
-/importer:EffectImporter
-/processor:EffectProcessor
-/processorParam:DebugMode=Auto
-/build:CleanZoom.fx
-
 #begin CloudShadows.fx
 /importer:EffectImporter
 /processor:EffectProcessor
@@ -66,12 +60,6 @@
 /processor:EffectProcessor
 /processorParam:DebugMode=Auto
 /build:Combine.fx
-
-#begin DebugChannel.fx
-/importer:EffectImporter
-/processor:EffectProcessor
-/processorParam:DebugMode=Auto
-/build:DebugChannel.fx
 
 #begin Emotes.png
 /importer:TextureImporter
@@ -3295,12 +3283,6 @@
 /processorParam:DebugMode=Auto
 /build:OcclusionEffect.fx
 
-#begin PaletteSwap.fx
-/importer:EffectImporter
-/processor:EffectProcessor
-/processorParam:DebugMode=Auto
-/build:PaletteSwap.fx
-
 #begin ParallaxSprite.fx
 /importer:EffectImporter
 /processor:EffectProcessor
@@ -3337,12 +3319,6 @@
 /processorParam:DebugMode=Auto
 /build:RainA.fx
 
-#begin ReflectionShader.fx
-/importer:EffectImporter
-/processor:EffectProcessor
-/processorParam:DebugMode=Auto
-/build:ReflectionShader.fx
-
 #begin RollingFog.fx
 /importer:EffectImporter
 /processor:EffectProcessor
@@ -3364,18 +3340,6 @@
 /processor:EffectProcessor
 /processorParam:DebugMode=Auto
 /build:SnowEffect.fx
-
-#begin StillWater.fx
-/importer:EffectImporter
-/processor:EffectProcessor
-/processorParam:DebugMode=Auto
-/build:StillWater.fx
-
-#begin Test.fx
-/importer:EffectImporter
-/processor:EffectProcessor
-/processorParam:DebugMode=Auto
-/build:Test.fx
 
 #begin VolumeDepth.fx
 /importer:EffectImporter
