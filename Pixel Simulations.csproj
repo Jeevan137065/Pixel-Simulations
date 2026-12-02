@@ -37,6 +37,9 @@
     <None Update="Assets\Buildings\main_residence.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="Assets\Data\autotiles.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Assets\Data\catalogA.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

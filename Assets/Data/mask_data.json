@@ -47,17 +47,28 @@
     }
   ],
   "Spawns": [
-    {
-      "Value": 0,
-      "Name": "No Spawns",
-      "Category": "None"
-    },
-    {
-      "Value": 20,
-      "Name": "oyster mushrooms",
-      "Category": "Forage"
-    }
-  ],
+     { "Value": 0,  "Name": "No Spawns (Protected / Void)", "Category": "None" },
+                { "Value": 1,  "Name": "Zone 1: Deep Oak Woods",       "Category": "Forest" },
+                { "Value": 2,  "Name": "Zone 2: Sunny Meadow & Fields","Category": "Meadow" },
+                { "Value": 3,  "Name": "Zone 3: Riverbank & Shallows", "Category": "Wetlands" },
+                { "Value": 4,  "Name": "Zone 4: Alpine Cliffside",     "Category": "Mountain" },
+                { "Value": 5,  "Name": "Zone 5: Ocean Coastal Beach",  "Category": "Coast" },
+                { "Value": 6,  "Name": "Zone 6: Mossy Cave Interior",  "Category": "Cave" },
+                { "Value": 7,  "Name": "Zone 7: Murky Marshlands",     "Category": "Swamp" },
+                { "Value": 8,  "Name": "Zone 8: Highlands Steppe",     "Category": "Highlands" },
+                { "Value": 9,  "Name": "Zone 9: Farm Clearing Edges",  "Category": "Farm" },
+                { "Value": 10, "Name": "Zone 10: Ancient Ruins Grove", "Category": "Mystic" },
+                { "Value": 11, "Name": "Zone 11: Pine Forest Slopes",  "Category": "Forest" },
+                { "Value": 12, "Name": "Zone 12: Flower Valley",       "Category": "Meadow" },
+                { "Value": 13, "Name": "Zone 13: Rocky Quarry Basin",  "Category": "Mountain" },
+                { "Value": 14, "Name": "Zone 14: Estuary Lagoon",      "Category": "Wetlands" },
+                { "Value": 15, "Name": "Zone 15: Sand Dunes",          "Category": "Coast" },
+                { "Value": 16, "Name": "Zone 16: Deep Subterranean",   "Category": "Cave" },
+                { "Value": 17, "Name": "Zone 17: Fungal Bog",          "Category": "Swamp" },
+                { "Value": 18, "Name": "Zone 18: Highland Plateau",    "Category": "Highlands" },
+                { "Value": 19, "Name": "Zone 19: Enchanted Hollow",    "Category": "Mystic" },
+                { "Value": 20, "Name": "Zone 20: Town Outskirts",      "Category": "Urban" }
+            ],
   "Elevations": [
     {
       "Value": 0,

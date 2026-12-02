@@ -182,7 +182,6 @@ namespace Pixel_Simulations.Editor
         [JsonIgnore] public HistoryState History { get; }
         [JsonIgnore] public TilesetState TilesetPanel { get; } = new TilesetState();
         [JsonIgnore] public List<TileSet> ActiveTileSets { get; } = new List<TileSet>();
-        public AutoTileManager AutoTileManager { get; } = new AutoTileManager();
         public EditorTaskProgress TaskProgress { get; } = new EditorTaskProgress();
 
 
@@ -241,14 +240,11 @@ namespace Pixel_Simulations.Editor
             PrefabManager.Load(Path.Combine(readData, "objects.json"));
             TagManager.Load(Path.Combine(readData, "tags.json"));
             MaskData.Load(Path.Combine(readData, "mask_data.json"));
-            AutoTileManager.Load(Path.Combine(readData, "autotiles.json"));
 
             // Load building blueprints from Runtime bin Assets/
             BuildingManager.Load(PathHelper.GetRuntimeAssetsPath());
             System.Diagnostics.Debug.WriteLine($"[EditorState] Loaded {BuildingManager.Buildings.Count} modular blueprints from: {PathHelper.GetRuntimeAssetsPath()}");
 
-
-            AutoTileManager.Load(System.IO.Path.Combine(PathHelper.GetReadDataPath(), "Data", "autotiles.json"));
             var maskLayer = ActiveMap.Layers.FirstOrDefault(l => l.Type == LayerType.Mask) as MaskLayer;
             if (maskLayer != null)
             {

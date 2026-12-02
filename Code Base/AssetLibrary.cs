@@ -41,7 +41,6 @@ namespace Pixel_Simulations
         private readonly ContentManager _content;
 
         public EditorLibrary(ContentManager content) => _content = content;
-
         public SpriteFont EditorFont { get; private set; }
 
         public void LoadCoreContent()
@@ -208,7 +207,7 @@ namespace Pixel_Simulations
             foreach (var oa in objectAtlases)
             {
                 LoadAtlas(oa, AtlasType.Object);
-                LoadAtlas(string.Concat(Path.GetFileNameWithoutExtension(oa), "_n"), AtlasType.Normal);
+                //LoadAtlas(string.Concat(Path.GetFileNameWithoutExtension(oa), "_n"), AtlasType.Normal);
             }
         }
 

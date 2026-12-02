@@ -251,8 +251,6 @@ namespace Pixel_Simulations.Data
         public void Execute() { if (!_targetLayer.Points.Contains(_objectToAdd)) _targetLayer.Points.Add(_objectToAdd); }
         public void Undo() { _targetLayer.Points.Remove(_objectToAdd); }
     }
-    public struct OpenAutoTilePanelCommand : ICommand { }
-    public struct ToggleAutoTileCommand : ICommand { }
     public struct MenuActionCommand : ICommand
     {
         public string ActionName; // "Save", "Load", "Undo", "Redo"

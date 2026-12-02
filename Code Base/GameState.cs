@@ -37,6 +37,7 @@ namespace Pixel_Simulations
         ShowBuildingDebug, // Alt + B (Modular floor data, cutaways)
         ShowWaterDebug,     // Alt + T (Water level, flow vectors, grids)
         ShowMaskDebug,
+        ShowAutoTileDebug,  // NEW: Alt + A (3x3 Pin Matrix & Ruleset Matching)
 
     }
     public class GameState
@@ -57,7 +58,6 @@ namespace Pixel_Simulations
         public Dictionary<Point, Texture2D> TerrainNormalChunks { get;  set; } = new Dictionary<Point, Texture2D>();
         public Dictionary<Point, Texture2D> TerrainWaterChunks { get;  set; } = new Dictionary<Point, Texture2D>();
         public TilesetManager TilesetManager { get; }
-        public AutoTileManager AutoTileManager { get; } = new AutoTileManager();
         public PrefabManager PrefabManager { get; }
         public WeatherSimulator Weather { get; set; }
         public WaterManager WaterSystem { get; private set; }
@@ -68,6 +68,7 @@ namespace Pixel_Simulations
         public TagManager tagManager { get; private set; }
         public MaskDataManager MaskData { get; } = new MaskDataManager();
         public BuildingManager BuildingManager { get; } = new BuildingManager();
+        public AutoTileManager autoTileManager = new AutoTileManager();
         public PlantManager plantManager;
         public GrassSystem Grass { get; private set; }
         public NoiseManager ns { get; set; }
@@ -151,7 +152,7 @@ namespace Pixel_Simulations
             DebugPool[GameBool.ShowBuildingDebug] = false;
             DebugPool[GameBool.ShowWaterDebug] = false;
             DebugPool[GameBool.ShowMaskDebug] = false;
-
+            DebugPool[GameBool.ShowAutoTileDebug] = true;
             GameCamera = new Camera();
             input.Update(new GameTime(), GameCamera); // Initialize inputs
         }
@@ -169,6 +170,10 @@ namespace Pixel_Simulations
             ItemManager.Load(Path.Combine(readData, "items.json"), Path.Combine(readData, "physical_items.json"));
             Interactions.Load(Path.Combine(readData, "interactions.json"));
             TimeSystem.LoadContent(Path.Combine(readData, "TimeOfDay.json"));
+            string autoTilesPath = Path.Combine(readData, "autotiles.json");
+            autoTileManager.Load(autoTilesPath);
+            autoTileManager.InitializeAtlases(_gd, Assets, TilesetManager);
+
             plantManager.Load(Path.Combine(readData, "plants.json"));
             // 2. PRE-LOAD ALL ATLASES DEFINED IN plants.json
             foreach (var p in plantManager.Plants.Values)
@@ -244,6 +249,7 @@ namespace Pixel_Simulations
 
         private void InitializePlayerAndSimulationRuntime(ContentManager content)
         {
+            InitializeTilesets(_gd);
             // Calendar clock bound to climate forecast
             Calendar.OnDayChanged += () => {
                 Weather.GenerateDailyForecast(WorldSeed, Calendar.Year, Calendar.CurrentSeason, Calendar.Day);
@@ -252,9 +258,7 @@ namespace Pixel_Simulations
             Weather.GenerateDailyForecast(WorldSeed, Calendar.Year, Calendar.CurrentSeason, Calendar.Day);
 
             // Standardize tiles
-            InitializeTilesets(_gd);
-            AutoTileManager.Load(System.IO.Path.Combine(PathHelper.GetReadDataPath(), "Data", "autotiles.json"));
-
+           
             // Grass & Wind Math
             Grass = new GrassSystem(_gd);
             Grass.LoadContent(content, ns, this);
@@ -300,6 +304,7 @@ namespace Pixel_Simulations
                 //System.Diagnostics.Debug.WriteLine("CRITICAL WARNING: 'farm' atlas not loaded! Tilled dirt will be invisible!");
             }
             // Add other tilesets here...
+            autoTileManager.InitializeAtlases(graphicsDevice, Assets, TilesetManager);
         }
 
         public void Update(GameTime gameTime)

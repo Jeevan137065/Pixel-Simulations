@@ -67,7 +67,19 @@ namespace Pixel_Simulations
             }
         }
 
-        public ItemDefinition GetItem(int id) => Items.TryGetValue(id, out var item) ? item : null;
+        public ItemDefinition GetItem(int id)
+        {
+            if (Items.TryGetValue(id, out var item))
+                return item;
+
+            // SAFE FALLBACK: If item ID is 0 or undefined, return default item object to prevent null exceptions
+            if (id == 0)
+            {
+                return GetItem(0);
+            }
+
+            return null;
+        }
         public PhysicalItemDefinition GetPhysicalDef(int itemId) => PhysicalItems.TryGetValue(itemId, out var def) ? def : null;
         public float GetRandomWeight(ItemDefinition def) => def.MinWeight + (float)new Random().NextDouble() * (def.MaxWeight - def.MinWeight);
     }

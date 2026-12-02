@@ -104,7 +104,14 @@
         "IsMature": true,
         "HarvestRevertIndex": 7,
         "RottenStageIndex": 8,
-        "Drops": []
+        "Drops": [
+          {
+            "ItemID": 346,
+            "MinCount": 1,
+            "MaxCount": 2,
+            "Chance": 1
+          }
+        ]
       },
       {
         "StageIndex": 7,
@@ -145,6 +152,22 @@
         "RottenStageIndex": -1,
         "Drops": []
       }
+    ],
+    "SeedItemID": 135,
+    "HarvestBehavior": "DestroyOnHarvest",
+    "Schedule": [
+      "fall_early",
+      "fall_peak",
+      "fall_late",
+      "autumn_early",
+      "autumn_peak",
+      "autumn_late",
+      "spring_early",
+      "spring_peak",
+      "spring_late",
+      "summer_early",
+      "summer_peak",
+      "summer_late"
     ]
   },
   {
@@ -157,13 +180,13 @@
     ],
     "SeasonOverlap": false,
     "AtlasName": "Mushroom",
-    "CellWidth": 2,
+    "CellWidth": 1,
     "CellHeight": 2,
     "Stages": [
       {
         "StageIndex": 0,
         "Name": "Spore / Seed",
-        "SpriteX": 8,
+        "SpriteX": 11,
         "SpriteY": 0,
         "DaysToGrow": 2,
         "NextStageIndex": -1,
@@ -180,6 +203,12 @@
           }
         ]
       }
+    ],
+    "HarvestBehavior": "RegrowToStage",
+    "Schedule": [
+      "summer_early",
+      "summer_peak",
+      "summer_late"
     ]
   },
   {
@@ -306,6 +335,122 @@
         "IsMature": false,
         "HarvestRevertIndex": -1,
         "RottenStageIndex": -1,
+        "Drops": []
+      }
+    ],
+    "SeedItemID": 102,
+    "HarvestBehavior": "DestroyOnHarvest",
+    "Schedule": [
+      "spring_early",
+      "spring_peak",
+      "spring_late",
+      "summer_early",
+      "summer_peak",
+      "summer_late"
+    ]
+  },
+  {
+    "ID": "plant_1824",
+    "Name": "Morelle",
+    "Category": "Fungal",
+    "MaskSpawnValue": 20,
+    "BiomeMaskValue": 90,
+    "SpawnInitialStage": -1,
+    "SpawnWeight": 25,
+    "ClusterMax": 1,
+    "ClusterChance": 0.5,
+    "HarvestBehavior": "DestroyOnHarvest",
+    "Schedule": [
+      "spring_early",
+      "spring_peak"
+    ],
+    "AllowedSeasons": [
+      "spring"
+    ],
+    "SeasonOverlap": false,
+    "AtlasName": "Mushroom",
+    "CellWidth": 1,
+    "CellHeight": 2,
+    "Stages": [
+      {
+        "StageIndex": 0,
+        "Name": "Spore / Seed",
+        "SpriteX": 14,
+        "SpriteY": 2,
+        "DaysToGrow": 2,
+        "NextStageIndex": -1,
+        "IsHarvestable": true,
+        "IsMature": false,
+        "HarvestRevertIndex": -1,
+        "RottenStageIndex": -1,
+        "Variants": [],
+        "Drops": [
+          {
+            "ItemID": 450,
+            "MinCount": 1,
+            "MaxCount": 2,
+            "Chance": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "ID": "plant_7496",
+    "Name": "Salmonberry Bush",
+    "Category": "Fungal",
+    "MaskSpawnValue": 20,
+    "BiomeMaskValue": 90,
+    "SpawnInitialStage": -1,
+    "SpawnWeight": 25,
+    "ClusterMax": 3,
+    "ClusterChance": 0.5,
+    "HarvestBehavior": "DestroyOnHarvest",
+    "Schedule": [
+      "spring_peak",
+      "spring_late"
+    ],
+    "AllowedSeasons": [
+      "spring"
+    ],
+    "SeasonOverlap": false,
+    "AtlasName": "Plants",
+    "CellWidth": 2,
+    "CellHeight": 2,
+    "Stages": [
+      {
+        "StageIndex": 0,
+        "Name": "Spore / Seed",
+        "SpriteX": 6,
+        "SpriteY": 11,
+        "DaysToGrow": 2,
+        "NextStageIndex": -1,
+        "IsHarvestable": true,
+        "IsMature": false,
+        "HarvestRevertIndex": 1,
+        "RottenStageIndex": -1,
+        "Variants": [],
+        "Drops": [
+          {
+            "ItemID": 201,
+            "MinCount": 1,
+            "MaxCount": 2,
+            "Chance": 1
+          }
+        ]
+      },
+      {
+        "StageIndex": 1,
+        "Name": "Stage_1",
+        "SpriteX": 6,
+        "SpriteY": 9,
+        "DaysToGrow": 2,
+        "NextStageIndex": 0,
+        "IsHarvestable": false,
+        "IsMature": false,
+        "HarvestRevertIndex": -1,
+        "RottenStageIndex": -1,
+        "Variants": [],
         "Drops": []
       }
     ]

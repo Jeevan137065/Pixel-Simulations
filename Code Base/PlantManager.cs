@@ -13,6 +13,7 @@ namespace Pixel_Simulations
         public Dictionary<string, PlantDefinition> Plants { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<int, List<PlantDefinition>> ForagesByMaskValue { get; private set; } = new();
         public Dictionary<int, PlantDefinition> PlantsBySeedItemId { get; private set; } = new();
+
         public void Load(string plantsJsonPath)
         {
             Plants.Clear();
@@ -39,7 +40,6 @@ namespace Pixel_Simulations
                         {
                             PlantsBySeedItemId[p.SeedItemID] = p;
                         }
-                        // Index wild forages by Green channel mask values
                         if (p.MaskSpawnValue > 0)
                         {
                             if (!ForagesByMaskValue.ContainsKey(p.MaskSpawnValue))
@@ -48,7 +48,7 @@ namespace Pixel_Simulations
                             ForagesByMaskValue[p.MaskSpawnValue].Add(p);
                         }
                     }
-                    System.Diagnostics.Debug.WriteLine($"[PlantManager] Successfully loaded {Plants.Count} plants and {ForagesByMaskValue.Count} forage mask bindings.");
+                    System.Diagnostics.Debug.WriteLine($"[PlantManager] Loaded {Plants.Count} plants and {ForagesByMaskValue.Count} spawn zones.");
                 }
             }
             catch (Exception ex)
@@ -60,11 +60,13 @@ namespace Pixel_Simulations
         public PlantDefinition GetPlant(string id) =>
             Plants.TryGetValue(id, out var def) ? def : null;
 
+        public PlantDefinition GetPlantBySeedItem(int seedItemId) =>
+            PlantsBySeedItemId.TryGetValue(seedItemId, out var def) ? def : null;
+
         public PlantDefinition FindPlantBySeed(ItemDefinition seedItem)
         {
             if (seedItem == null) return null;
 
-            // 1. Check explicit property or tag (e.g. tag "plant:carrot")
             var plantTag = seedItem.ItemTags.FirstOrDefault(t => t.StartsWith("plant:", StringComparison.OrdinalIgnoreCase));
             if (plantTag != null)
             {
@@ -72,20 +74,164 @@ namespace Pixel_Simulations
                 if (Plants.TryGetValue(pid, out var p)) return p;
             }
 
-            // 2. Fallback: match by clean name (e.g. "Carrot Seeds" -> "Carrot")
             string cleanName = seedItem.Name.Replace("Seeds", "").Replace("Seed", "").Trim();
             return Plants.Values.FirstOrDefault(p => p.Name.Equals(cleanName, StringComparison.OrdinalIgnoreCase) ||
                                                     p.ID.Equals(cleanName, StringComparison.OrdinalIgnoreCase));
         }
-        public PlantDefinition GetPlantBySeedItem(int seedItemId)
+
+        public void StepDailyWildForageSpawning(GameState state)
         {
-            if (PlantsBySeedItemId.TryGetValue(seedItemId, out var def))
-                return def;
-            return null;
+            if (state.CurrentMap == null || state.TerrainMaskChunks == null || state.TerrainMaskChunks.Count == 0) return;
+
+            string curSeason = state.Calendar.CurrentSeason.ToString().ToLower();
+            string curPhase = state.Calendar.GetCurrentPhase().ToString().ToLower();
+            string phaseKey = $"{curSeason}_{curPhase}";
+
+            Random rand = new Random();
+            const int MAX_ZONE_CAPACITY = 24;
+            const float MIN_DISTANCE_PIXELS = 40f;
+
+            var plantsByZone = state.ActiveSave.ActivePlants
+                .Where(p => p.IsWildForage)
+                .GroupBy(p => (int)state.GetMaskColorAt(p.Position).G)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            foreach (var kvp in ForagesByMaskValue)
+            {
+                int zoneId = kvp.Key;
+                if (zoneId <= 0) continue;
+
+                int currentCount = plantsByZone.GetValueOrDefault(zoneId, 0);
+                if (currentCount >= MAX_ZONE_CAPACITY) continue;
+
+                int dailyAttempts = rand.Next(1, 4);
+
+                var activeEligible = kvp.Value.Where(p =>
+                    p.Category != BotanicalClass.DomesticCrop &&
+                    p.Schedule != null && p.Schedule.Contains(phaseKey)
+                ).ToList();
+
+                if (activeEligible.Count == 0) continue;
+
+                int totalWeight = activeEligible.Sum(p => Math.Max(1, p.SpawnWeight));
+
+                for (int i = 0; i < dailyAttempts; i++)
+                {
+                    if (currentCount >= MAX_ZONE_CAPACITY) break;
+
+                    int roll = rand.Next(totalWeight);
+                    PlantDefinition chosen = activeEligible[0];
+                    int acc = 0;
+                    foreach (var p in activeEligible)
+                    {
+                        acc += Math.Max(1, p.SpawnWeight);
+                        if (roll <= acc) { chosen = p; break; }
+                    }
+
+                    Vector2? spawnTile = FindRandomOpenZoneTile(state, zoneId, MIN_DISTANCE_PIXELS);
+                    if (!spawnTile.HasValue) continue;
+
+                    // FIX A: Uses SpawnMature boolean cleanly
+                    int startStage = chosen.SpawnMature
+                        ? Math.Max(0, chosen.Stages.FindIndex(s => s.IsHarvestable))
+                        : 0;
+
+                    Point soilCell = new Point((int)Math.Floor(spawnTile.Value.X / 16f), (int)Math.Floor((spawnTile.Value.Y - 8f) / 16f));
+
+                    var instance = new PlantInstance
+                    {
+                        PlantID = chosen.ID,
+                        Position = spawnTile.Value,
+                        CurrentStageIndex = startStage,
+                        DaysInStage = 0,
+                        IsWildForage = true,
+                        SoilCell = soilCell
+                    };
+
+                    state.ActiveSave.ActivePlants.Add(instance);
+                    currentCount++;
+                }
+            }
+
+            state._entityManager.RebuildStaticSprites(state);
         }
-        /// <summary>
-        /// Populates seasonal wild forages (Mushrooms, Berry Bushes, Seaweed) across the map based on the Green mask channel.
-        /// </summary> 
+
+        public void SpawnSeasonalWildForages(GameState state)
+        {
+            if (state.CurrentMap == null || state.TerrainMaskChunks == null || state.TerrainMaskChunks.Count == 0) return;
+
+            string curSeason = state.Calendar.CurrentSeason.ToString().ToLower();
+            string curPhase = state.Calendar.GetCurrentPhase().ToString().ToLower();
+            string phaseKey = $"{curSeason}_{curPhase}";
+
+            int chunkSize = MaskLayer.CHUNK_PIXEL_SIZE;
+            Random rand = new Random(state.WorldSeed + state.Calendar.Year * 100 + state.Calendar.Day);
+
+            foreach (var kvp in state.TerrainMaskChunks)
+            {
+                Point chunkCoord = kvp.Key;
+                var maskTex = kvp.Value;
+                Color[] maskPixels = new Color[chunkSize * chunkSize];
+                maskTex.GetData(maskPixels);
+
+                float chunkWorldX = chunkCoord.X * chunkSize;
+                float chunkWorldY = chunkCoord.Y * chunkSize;
+
+                for (int py = 0; py < chunkSize; py += 16)
+                {
+                    for (int px = 0; px < chunkSize; px += 16)
+                    {
+                        Color maskCol = maskPixels[py * chunkSize + px];
+                        int greenByte = maskCol.G;
+
+                        if (greenByte > 0 && ForagesByMaskValue.TryGetValue(greenByte, out var eligiblePlants))
+                        {
+                            var forages = eligiblePlants.Where(p => p.Category != BotanicalClass.DomesticCrop).ToList();
+                            if (forages.Count == 0) continue;
+
+                            // Tile center and bottom pivot
+                            Point soilCell = new Point((int)((chunkWorldX + px) / 16), (int)((chunkWorldY + py) / 16));
+                            Vector2 worldPos = new Vector2(soilCell.X * 16f + 8f, soilCell.Y * 16f + 16f);
+
+                            if (state.ActiveSave.ActivePlants.Any(p => p.SoilCell == soilCell)) continue;
+
+                            var activeMatches = forages.Where(p =>
+                                (p.Schedule != null && p.Schedule.Contains(phaseKey)) ||
+                                (p.AllowedSeasons != null && p.AllowedSeasons.Contains(curSeason))
+                            ).ToList();
+
+                            if (activeMatches.Count == 0) continue;
+
+                            if (rand.NextDouble() < 0.25)
+                            {
+                                var chosenPlant = activeMatches[rand.Next(activeMatches.Count)];
+
+                                // FIX A: Uses SpawnMature boolean cleanly
+                                int startingStage = chosenPlant.SpawnMature
+                                    ? Math.Max(0, chosenPlant.Stages.FindIndex(s => s.IsHarvestable))
+                                    : 0;
+
+                                var instance = new PlantInstance
+                                {
+                                    PlantID = chosenPlant.ID,
+                                    Position = worldPos,
+                                    CurrentStageIndex = startingStage,
+                                    DaysInStage = 0,
+                                    IsWildForage = true,
+                                    IsWateredToday = true,
+                                    SoilCell = soilCell
+                                };
+
+                                state.ActiveSave.ActivePlants.Add(instance);
+                            }
+                        }
+                    }
+                }
+            }
+
+            state._entityManager.RebuildStaticSprites(state);
+        }
+
         public int ForceSpawnForages(GameState state)
         {
             if (state.CurrentMap == null || state.TerrainMaskChunks == null || state.TerrainMaskChunks.Count == 0) return 0;
@@ -103,32 +249,32 @@ namespace Pixel_Simulations
                 float chunkWorldX = chunkCoord.X * chunkSize;
                 float chunkWorldY = chunkCoord.Y * chunkSize;
 
-                for (int py = 0; py < chunkSize; py += 16)
+                for (int py = 0; py < chunkSize; py += 32)
                 {
-                    for (int px = 0; px < chunkSize; px += 16)
+                    for (int px = 0; px < chunkSize; px += 32)
                     {
                         Color maskCol = maskPixels[py * chunkSize + px];
                         int greenByte = maskCol.G;
 
                         if (greenByte > 0 && ForagesByMaskValue.TryGetValue(greenByte, out var eligiblePlants))
                         {
-                            Vector2 worldPos = new Vector2(chunkWorldX + px + 8f, chunkWorldY + py + 16f);
-                            Point soilCell = GridHelper.GetTileCell(worldPos);
+                            Point soilCell = new Point((int)((chunkWorldX + px) / 16), (int)((chunkWorldY + py) / 16));
+                            Vector2 worldPos = new Vector2(soilCell.X * 16f + 8f, soilCell.Y * 16f + 16f);
 
-                            bool alreadyExists = state.ActiveSave.ActivePlants.Any(p => p.SoilCell == soilCell);
-                            if (alreadyExists) continue;
+                            if (state.ActiveSave.ActivePlants.Any(p => p.SoilCell == soilCell)) continue;
 
-                            var chosenPlant = eligiblePlants.FirstOrDefault();
+                            var chosenPlant = eligiblePlants.FirstOrDefault(p => p.Category != BotanicalClass.DomesticCrop);
                             if (chosenPlant == null) continue;
 
-                            int ripeStage = chosenPlant.Stages.FindIndex(s => s.IsHarvestable);
-                            if (ripeStage < 0) ripeStage = chosenPlant.Stages.Count - 1;
+                            // Spawn directly as mature/harvestable during force-spawn testing
+                            int startStage = chosenPlant.Stages.FindIndex(s => s.IsHarvestable);
+                            if (startStage < 0) startStage = chosenPlant.Stages.Count - 1;
 
                             var instance = new PlantInstance
                             {
                                 PlantID = chosenPlant.ID,
                                 Position = worldPos,
-                                CurrentStageIndex = ripeStage, // Spawns ripe ready to harvest
+                                CurrentStageIndex = startStage,
                                 DaysInStage = 0,
                                 IsWildForage = true,
                                 SoilCell = soilCell
@@ -142,72 +288,35 @@ namespace Pixel_Simulations
             }
 
             state._entityManager.RebuildStaticSprites(state);
-            System.Diagnostics.Debug.WriteLine($"[PlantManager] Force-spawned {spawnedCount} wild forages.");
             return spawnedCount;
         }
-        public void SpawnSeasonalWildForages(GameState state)
+
+        private Vector2? FindRandomOpenZoneTile(GameState state, int targetZone, float minDistance)
         {
-            if (state.CurrentMap == null || state.TerrainMaskChunks == null || state.TerrainMaskChunks.Count == 0) return;
-
-            string curSeason = state.Calendar.CurrentSeason.ToString().ToLower();
+            Random rand = new Random();
             int chunkSize = MaskLayer.CHUNK_PIXEL_SIZE;
-            Random rand = new Random(state.WorldSeed + state.Calendar.Year * 100 + state.Calendar.Day);
+            var chunkList = state.TerrainMaskChunks.ToList();
+            if (chunkList.Count == 0) return null;
 
-            foreach (var kvp in state.TerrainMaskChunks)
+            for (int t = 0; t < 15; t++)
             {
-                Point chunkCoord = kvp.Key;
-                var maskTex = kvp.Value;
-                Color[] maskPixels = new Color[chunkSize * chunkSize];
-                maskTex.GetData(maskPixels);
+                var kvp = chunkList[rand.Next(chunkList.Count)];
+                int lx = (rand.Next(chunkSize / 16)) * 16;
+                int ly = (rand.Next(chunkSize / 16)) * 16;
 
-                float chunkWorldX = chunkCoord.X * chunkSize;
-                float chunkWorldY = chunkCoord.Y * chunkSize;
+                Point soilCell = new Point((int)((kvp.Key.X * chunkSize + lx) / 16), (int)((kvp.Key.Y * chunkSize + ly) / 16));
+                Vector2 worldPos = new Vector2(soilCell.X * 16f + 8f, soilCell.Y * 16f + 16f);
 
-                // Scan in 16px tile increments
-                for (int py = 0; py < chunkSize; py += 16)
+                Color maskCol = state.GetMaskColorAt(new Vector2(worldPos.X, worldPos.Y - 8f));
+
+                if (maskCol.G == targetZone)
                 {
-                    for (int px = 0; px < chunkSize; px += 16)
-                    {
-                        Color maskCol = maskPixels[py * chunkSize + px];
-                        int greenByte = maskCol.G;
-
-                        if (greenByte > 0 && ForagesByMaskValue.TryGetValue(greenByte, out var eligiblePlants))
-                        {
-                            Vector2 worldPos = new Vector2(chunkWorldX + px + 8f, chunkWorldY + py + 16f);
-
-                            // Check if an instance already exists at this tile
-                            bool alreadyExists = state.ActiveSave.ActivePlants.Any(p => Vector2.Distance(p.Position, worldPos) < 12f);
-                            if (alreadyExists) continue;
-
-                            // Filter by current season
-                            var seasonMatches = eligiblePlants.Where(p => p.AllowedSeasons.Contains(curSeason)).ToList();
-                            if (seasonMatches.Count == 0) continue;
-
-                            // Spawn chance (e.g. 35% density per eligible tile)
-                            if (rand.NextDouble() < 0.35)
-                            {
-                                var chosenPlant = seasonMatches[rand.Next(seasonMatches.Count)];
-                                int startingStage = chosenPlant.Stages.FindIndex(s => s.IsHarvestable);
-                                if (startingStage < 0) startingStage = chosenPlant.Stages.Count - 1;
-
-                                var instance = new PlantInstance
-                                {
-                                    PlantID = chosenPlant.ID,
-                                    Position = worldPos,
-                                    CurrentStageIndex = startingStage, // Spawns ripe in season
-                                    DaysInStage = 0,
-                                    IsWildForage = true,
-                                    SoilCell = GridHelper.GetTileCell(worldPos)
-                                };
-
-                                state.ActiveSave.ActivePlants.Add(instance);
-                            }
-                        }
-                    }
+                    bool tooClose = state.ActiveSave.ActivePlants.Any(p => Vector2.Distance(p.Position, worldPos) < minDistance);
+                    if (!tooClose) return worldPos;
                 }
             }
 
-            System.Diagnostics.Debug.WriteLine($"[PlantManager] Active world plants: {state.ActiveSave.ActivePlants.Count}");
+            return null;
         }
     }
 }

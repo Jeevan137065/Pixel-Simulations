@@ -235,9 +235,6 @@ namespace Pixel_Simulations.Editor
             _footerStack.AddChild(new UIButton { Size = new Vector2(32, 32), IconName = "NewObject", Command = new TogglePrefabCreatorCommand { DefaultAtlasName = "Building" } });
             _footerStack.AddChild(new UIButton { Size = new Vector2(32, 32), IconName = "NewTags", Text = "Tags", Command = new ToggleTagManagerCommand() });
 
-            var atBtn = new UIButton { Size = new Vector2(32, 32), IconName = "AutoTile", Text = "AT" };
-            atBtn.OnClick = () => _editorUI.AutoTilePanel.Open(_editorState.AutoTileManager.GetRuleForAtlas(_editorState.TilesetPanel.ActiveTilesetName));
-            _footerStack.AddChild(atBtn);
 
             _rootPanel.AddChild(_tabStack);
             _rootPanel.AddChild(_headerSelectorStack);
@@ -299,11 +296,6 @@ namespace Pixel_Simulations.Editor
             // Update Active Selection Readout
             var activeTsName = _editorState.TilesetPanel.ActiveTilesetName;
             _activeTilesetNameBtn.Text = !string.IsNullOrEmpty(activeTsName) ? activeTsName : "No Tileset Loaded";
-
-            // Hide cycle selector in Object Mode
-            _headerSelectorStack.IsVisible = (_activeTab == Tab.Tiles);
-            _contentGrid.LocalPosition = new Vector2(0, 68);
-            _contentGrid.Size = new Vector2(Area.Width, Area.Height - 68 - 42);
 
             if (Area.Contains(input.MouseWindowPosition))
             {
@@ -1920,158 +1912,5 @@ namespace Pixel_Simulations.Editor
 
         public override void Draw(SpriteBatch sb) => _rootPanel.Draw(sb, (IUIContext)_editorUI, _theme);
         public override string GetDebugInfo() => "";
-    }
-    public class AutoTilePanel : BasePanel
-    {
-        private readonly UIPanel _root;
-        private readonly UITheme _theme;
-        public bool IsOpen = false;
-
-        private AutoTileRule _activeRule;
-        private UIStackPanel _mainScroll;
-        private UITextBox _ruleNameBox;
-        private UITextBox _atlasNameBox;
-
-        private Dictionary<int, UIButton> _maskButtons = new Dictionary<int, UIButton>();
-
-        public AutoTilePanel(Rectangle area, EditorUI ui, EditorState state) : base(area, ui, state)
-        {
-            _theme = new UITheme { Font = ui.DebugFont, PanelBackground = Color.Black * 0.95f };
-            _root = new UIPanel { LocalPosition = area.Location.ToVector2(), Size = new Vector2(area.Width, area.Height), BackgroundColor = _theme.PanelBackground, ClipToBounds = true };
-
-            _mainScroll = new UIStackPanel { Direction = StackDirection.Vertical, Padding = 15f, Spacing = 10f, ClipToBounds = true, Size = new Vector2(area.Width, area.Height) };
-            _mainScroll.AddChild(new UILabel { Text = "Auto-Tile Configurator (15-Piece Corner Format)", TextColor = Color.Cyan });
-
-            // Setup Header
-            var headerRow = new UIStackPanel { Direction = StackDirection.Horizontal, Spacing = 10f, PanelBackground = Color.Transparent };
-            _ruleNameBox = new UITextBox { Size = new Vector2(150, 30), Placeholder = "Rule Name" };
-            _atlasNameBox = new UITextBox { Size = new Vector2(150, 30), Placeholder = "Target Atlas" };
-
-            var saveBtn = new UIButton { Size = new Vector2(80, 30), Text = "Save", BackgroundColor = Color.DarkGreen };
-            saveBtn.OnClick = () => {
-                if (_activeRule != null)
-                {
-                    _activeRule.RuleName = _ruleNameBox.Text;
-                    _activeRule.TargetAtlas = _atlasNameBox.Text;
-                    _editorState.AutoTileManager.Rules[_activeRule.RuleName] = _activeRule;
-                    _editorState.AutoTileManager.Save(System.IO.Path.Combine(PathHelper.GetReadDataPath(), "Data", "autotiles.json"));
-                }
-            };
-
-            var closeBtn = new UIButton { Size = new Vector2(80, 30), Text = "Close", BackgroundColor = Color.DarkRed };
-            closeBtn.OnClick = () => IsOpen = false;
-
-            headerRow.AddChild(_ruleNameBox); headerRow.AddChild(_atlasNameBox); headerRow.AddChild(saveBtn); headerRow.AddChild(closeBtn);
-            _mainScroll.AddChild(headerRow);
-            _mainScroll.AddChild(new UIPanel { Size = new Vector2(area.Width - 30, 2), BackgroundColor = Color.Gray });
-
-            _root.AddChild(_mainScroll);
-        }
-
-        private void RebuildGrid()
-        {
-            while (_mainScroll.Children.Count > 3) _mainScroll.RemoveChild(_mainScroll.Children.Last());
-            _maskButtons.Clear();
-
-            if (_activeRule == null) return;
-
-            // TL=1, TR=2, BL=4, BR=8
-            var groups = new Dictionary<string, Dictionary<int, string>>
-            {
-                { "Full & Diagonals", new Dictionary<int, string> { { 15, "Full (15)" }, { 6, "TR+BL (6)" }, { 9, "TL+BR (9)" } } },
-                { "2 Corners (Sides)", new Dictionary<int, string> { { 3, "Top (3)" }, { 12, "Bottom (12)" }, { 5, "Left (5)" }, { 10, "Right (10)" } } },
-                { "3 Corners (Inner)", new Dictionary<int, string> { { 14, "No TL (14)" }, { 13, "No TR (13)" }, { 11, "No BL (11)" }, { 7, "No BR (7)" } } },
-                { "1 Corner (Outer)", new Dictionary<int, string> { { 1, "TL (1)" }, { 2, "TR (2)" }, { 4, "BL (4)" }, { 8, "BR (8)" } } }
-            };
-
-            foreach (var group in groups)
-            {
-                _mainScroll.AddChild(new UILabel { Text = group.Key, TextColor = Color.Yellow });
-                var flow = new UIFlowPanel { Size = new Vector2(Area.Width - 40, 100), SpacingX = 15f, SpacingY = 10f, BackgroundColor = Color.Transparent };
-
-                foreach (var maskKvp in group.Value)
-                {
-                    int mask = maskKvp.Key;
-                    var slotStack = new UIStackPanel { Direction = StackDirection.Vertical, Spacing = 2f, PanelBackground = Color.Transparent };
-                    slotStack.AddChild(new UILabel { Text = maskKvp.Value, TextColor = Color.LightGray });
-
-                    var btn = new UIButton { Size = new Vector2(48, 48), BackgroundColor = Color.Black * 0.5f, BorderColor = Color.White * 0.3f };
-                    btn.OnClick = () => {
-                        if (_editorState.Selection.ActiveTileBrush != null)
-                        {
-                            _activeRule.TargetAtlas = _editorState.Selection.ActiveTileBrush.TilesetName;
-                            _atlasNameBox.Text = _activeRule.TargetAtlas;
-                            _activeRule.BitmaskMap[mask] = _editorState.Selection.ActiveTileBrush.TileID;
-                            RebuildGrid();
-                        }
-                    };
-
-                    _maskButtons[mask] = btn;
-                    slotStack.AddChild(btn);
-                    flow.AddChild(slotStack);
-                }
-                _mainScroll.AddChild(flow);
-                _mainScroll.AddChild(new UIPanel { Size = new Vector2(Area.Width - 30, 1), BackgroundColor = Color.DarkGray * 0.5f });
-            }
-        }
-
-        public void Open(AutoTileRule rule = null)
-        {
-            IsOpen = true;
-            _activeRule = rule ?? new AutoTileRule();
-            _ruleNameBox.Text = _activeRule.RuleName;
-            _atlasNameBox.Text = _activeRule.TargetAtlas;
-            RebuildGrid();
-        }
-
-        public override void Update(EditorInputState input, EventBus bus)
-        {
-            if (!IsOpen) return;
-            if (_mainScroll.AbsoluteBounds.Contains(input.MouseWindowPosition))
-            {
-                int scrollDelta = input.CurrentMouse.ScrollWheelValue - input.PreviousMouse.ScrollWheelValue;
-                if (scrollDelta != 0) _mainScroll.ScrollOffset = new Vector2(0, System.Math.Max(0, _mainScroll.ScrollOffset.Y - scrollDelta * 0.5f));
-            }
-            _editorUI.CheckFocusClick(_root, input);
-            _root.Update(input, bus);
-        }
-
-        public override void Draw(SpriteBatch sb)
-        {
-            if (!IsOpen) return;
-            _root.Draw(sb, _editorUI, _theme);
-
-            Rectangle prevScissor = sb.GraphicsDevice.ScissorRectangle;
-            sb.End();
-            sb.Begin(rasterizerState: new RasterizerState { ScissorTestEnable = true }, samplerState: SamplerState.PointClamp);
-
-            var clipRect = Rectangle.Intersect(_mainScroll.AbsoluteBounds, sb.GraphicsDevice.Viewport.Bounds);
-            if (clipRect.Width > 0 && clipRect.Height > 0) sb.GraphicsDevice.ScissorRectangle = clipRect;
-
-            foreach (var kvp in _maskButtons)
-            {
-                if (_activeRule != null && _activeRule.BitmaskMap.TryGetValue(kvp.Key, out int tileId))
-                {
-                    var tex = _editorState.TilesetManager.GetTileTexture(new TileInfo(_activeRule.TargetAtlas, tileId));
-                    if (tex != null)
-                    {
-                        Rectangle bounds = kvp.Value.AbsoluteBounds;
-                        if (bounds.Bottom > _mainScroll.AbsoluteBounds.Top && bounds.Top < _mainScroll.AbsoluteBounds.Bottom)
-                        {
-                            float scale = 2.0f;
-                            Vector2 pos = new Vector2(bounds.Center.X - (tex.Width * scale) / 2f, bounds.Center.Y - (tex.Height * scale) / 2f);
-                            sb.Draw(tex, pos, null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
-                        }
-                    }
-                }
-            }
-
-            sb.End();
-            sb.GraphicsDevice.ScissorRectangle = prevScissor;
-            sb.Begin();
-        }
-
-        public override string GetDebugInfo() => "";
-
     }
 }

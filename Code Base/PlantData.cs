@@ -21,8 +21,16 @@ namespace Pixel_Simulations.Data
     }
 
     [JsonObject(MemberSerialization.OptIn)]
+    public class SpriteCoord
+    {
+        [JsonProperty("SpriteX")] public int SpriteX { get; set; }
+        [JsonProperty("SpriteY")] public int SpriteY { get; set; }
+    }
+
+    [JsonObject(MemberSerialization.OptIn)]
     public class PlantStage
     {
+        
         [JsonProperty("StageIndex")] public int StageIndex { get; set; }
         [JsonProperty("Name")] public string Name { get; set; }
         [JsonProperty("SpriteX")] public int SpriteX { get; set; }
@@ -34,6 +42,8 @@ namespace Pixel_Simulations.Data
         [JsonProperty("HarvestRevertIndex")] public int HarvestRevertIndex { get; set; } = -1;
         [JsonProperty("RottenStageIndex")] public int RottenStageIndex { get; set; } = -1;
         [JsonProperty("Drops")] public List<PlantDrop> Drops { get; set; } = new List<PlantDrop>();
+        // NEW: Alternate visual forms to prevent repetition across identical forages
+        [JsonProperty("Variants")] public List<SpriteCoord> Variants { get; set; } = new List<SpriteCoord>();
     }
 
     [JsonObject(MemberSerialization.OptIn)]
@@ -42,11 +52,24 @@ namespace Pixel_Simulations.Data
         [JsonProperty("ID")] public string ID { get; set; }
         [JsonProperty("Name")] public string Name { get; set; }
         [JsonProperty("Category")] public BotanicalClass Category { get; set; }
-        [JsonProperty("MaskSpawnValue")] public int MaskSpawnValue { get; set; } = 0; // Green channel value
+
+        // Forages use Green channel Spawn Zone (1-20)
+        [JsonProperty("MaskSpawnValue")] public int MaskSpawnValue { get; set; } = 0;
+
+        // Crops use Red channel Biome Value (e.g. 90 = Farmable Soil)
+        [JsonProperty("BiomeMaskValue")] public int BiomeMaskValue { get; set; } = 90;
+
+        // True: Spawns directly ripe/mature; False: Spawns at Stage 0 (Sprout/Spore)
+        [JsonProperty("SpawnMature")] public bool SpawnMature { get; set; } = false;
+
+        [JsonProperty("SpawnWeight")] public int SpawnWeight { get; set; } = 20;
+        [JsonProperty("ClusterMax")] public int ClusterMax { get; set; } = 1;
+        [JsonProperty("ClusterChance")] public float ClusterChance { get; set; } = 0f;
+        [JsonProperty("Schedule")] public List<string> Schedule { get; set; } = new List<string>();
         [JsonProperty("AllowedSeasons")] public List<string> AllowedSeasons { get; set; } = new List<string>();
         [JsonProperty("SeasonOverlap")] public bool SeasonOverlap { get; set; } = false;
         [JsonProperty("AtlasName")] public string AtlasName { get; set; } = "CropA";
-        [JsonProperty("SeedItemID")] public int SeedItemID { get; set; } = 0; // Direct link to Item ID in items.json
+        [JsonProperty("SeedItemID")] public int SeedItemID { get; set; } = 0;
         [JsonProperty("CellWidth")] public int CellWidth { get; set; } = 1;
         [JsonProperty("CellHeight")] public int CellHeight { get; set; } = 1;
         [JsonProperty("HarvestBehavior")] public HarvestDynamic HarvestBehavior { get; set; } = HarvestDynamic.DestroyOnHarvest;

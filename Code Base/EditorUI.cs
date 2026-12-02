@@ -30,7 +30,6 @@ namespace Pixel_Simulations.UI
         public MaskEditorPanel MaskEditorPanel { get; set; }
         public WaterEditorPanel WaterEditorPanel { get; set; } // NEW
         public LayerPanel LayerPanel { get; set; }
-        public AutoTilePanel AutoTilePanel { get; set; }
 
         public readonly EditorState _editorState;
         public GraphicsDevice gd { get; }
@@ -68,7 +67,6 @@ namespace Pixel_Simulations.UI
             ToolPanel = new ToolPanel(_editorState._layoutmanager.ToolPanel, this, _editorState);
             InspectorPanel = new InspectorPanel(_editorState._layoutmanager.InspectorPanel, this, _editorState);
             MaskEditorPanel = new MaskEditorPanel(_editorState._layoutmanager.InspectorPanel, this, _editorState);
-            AutoTilePanel = new AutoTilePanel(_editorState._layoutmanager.AutoTileModalBounds, this, _editorState);
             WaterEditorPanel = new WaterEditorPanel(_editorState._layoutmanager.InspectorPanel, this, _editorState); // NEW
             gridRenderer = new GridRenderer(_editorState.CELL_SIZE);
         }
@@ -105,7 +103,7 @@ namespace Pixel_Simulations.UI
             }
 
             LayerPanel.Draw(spriteBatch);
-            if (AutoTilePanel.IsOpen) AutoTilePanel.Draw(spriteBatch);
+
 
             if (_editorState.WaterSystem.IsSimulating)
             {

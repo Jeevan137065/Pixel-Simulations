@@ -1,23 +1,1181 @@
-[
-  {
-    "RuleName": "Dirt",
-    "TargetAtlas": "Farm",
-    "BitmaskMap": {
-      "1": 20,
-      "2": 21,
-      "3": 16,
-      "4": 22,
-      "5": 18,
-      "6": 29,
-      "7": 27,
-      "8": 23,
-      "9": 28,
-      "10": 19,
-      "11": 26,
-      "12": 17,
-      "13": 25,
-      "14": 24,
-      "15": 30
+{
+  "name": "Farmland_Custom",
+  "targetAtlas": "Farm",
+  "pieces": [
+    {
+      "id": "piece_517hrt",
+      "name": "Center_Full",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "tileId": 0,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_w6ljob",
+      "name": "Edge_N",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "tileId": 1,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_8vrrk5",
+      "name": "Edge_N_90",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "tileId": 1,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_rf05o7",
+      "name": "Edge_N_180",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 1,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_a251wz",
+      "name": "Edge_N_270",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "tileId": 1,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_8xs2w8",
+      "name": "Corner_TL",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "tileId": 2,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_n33c66",
+      "name": "Corner_TL_90",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 2,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_5ogmg1",
+      "name": "Corner_TL_180",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 2,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_8z7xzn",
+      "name": "Corner_TL_270",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "tileId": 2,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_p9qrit",
+      "name": "Cap_S",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 3,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_was542",
+      "name": "Cap_S_90",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 3,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_tk9bge",
+      "name": "Cap_S_180",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 4,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_4h308o",
+      "name": "Cap_S_270",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 4,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_be65ma",
+      "name": "Trench_V",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 4,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_5tr0m9",
+      "name": "Trench_V_90",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 4,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_k1xhyp",
+      "name": "Trench_V_180",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 5,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_d1umyl",
+      "name": "Trench_V_270",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 6,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_s9i5q2",
+      "name": "Inner_TL",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 6,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_4wn86a",
+      "name": "Inner_TL_90",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 6,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_c6y2w2",
+      "name": "Inner_TL_180",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 6,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_3exktz",
+      "name": "Inner_TL_270",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 7,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_nk0ons",
+      "name": "Piece_22",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 7,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_6di11f",
+      "name": "Piece_23",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 7,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_bwcm7v",
+      "name": "Piece_24",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 7,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_2pllxr",
+      "name": "Piece_25",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "tileId": 8,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_6sb3qe",
+      "name": "Piece_26",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "tileId": 8,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_qzh9ln",
+      "name": "Piece_27",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 8,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_yfld9s",
+      "name": "Piece_28",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "tileId": 8,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_zcwont",
+      "name": "Piece_29",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "tileId": 10,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_g5p2qj",
+      "name": "Piece_30",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 10,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_ierxep",
+      "name": "Piece_31",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 10,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_sv17vb",
+      "name": "Piece_32",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "tileId": 10,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_nwvrqw",
+      "name": "Piece_33",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "tileId": 11,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_dl7j25",
+      "name": "Piece_34",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 11,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_lv9b3c",
+      "name": "Piece_35",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 11,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_n400ym",
+      "name": "Piece_36",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "tileId": 11,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_bt3lui",
+      "name": "Piece_37",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "tileId": 13,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_perwax",
+      "name": "Piece_38",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "tileId": 13,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_plrz6b",
+      "name": "Piece_39",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 13,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_rjct63",
+      "name": "Piece_40",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "tileId": 13,
+      "rotation": 3,
+      "morphRules": []
+    },
+    {
+      "id": "piece_4aily7",
+      "name": "Piece_41",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "tileId": 12,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_qkpxyi",
+      "name": "Piece_42",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "tileId": 12,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_6uowxc",
+      "name": "Piece_43",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "tileId": 14,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_3sax2i",
+      "name": "Piece_44",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "tileId": 9,
+      "rotation": 0,
+      "morphRules": []
+    },
+    {
+      "id": "piece_0l8mvo",
+      "name": "Piece_45",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
+      "tileId": 9,
+      "rotation": 1,
+      "morphRules": []
+    },
+    {
+      "id": "piece_tgor26",
+      "name": "Piece_46",
+      "resolution": 3,
+      "pins": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "tileId": 9,
+      "rotation": 2,
+      "morphRules": []
+    },
+    {
+      "id": "piece_4xcizx",
+      "name": "Piece_47",
+      "resolution": 3,
+      "pins": [
+        [
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "tileId": 9,
+      "rotation": 3,
+      "morphRules": []
     }
-  }
-]
+  ]
+}

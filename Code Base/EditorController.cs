@@ -79,10 +79,7 @@ namespace Pixel_Simulations.Editor
             UpdateUI(input, _eventBus);
             _mapController.Update(gameTime);
             // --- 4. Process Viewport/Tool Interaction ---
-            if (_uiManager.AutoTilePanel.IsOpen)
-            {
-                _uiManager.AutoTilePanel.Update(input, _eventBus);
-            }
+
             if (_editorState.UI.ActivePanelName == "Viewport" && !_editorState.UI.IsLinkingMode && !isTyping && !_uiManager.IsMouseOverUI)
             {
                 var activeTool = _editorState.ToolState.ActiveTool;

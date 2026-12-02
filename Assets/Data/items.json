@@ -438,6 +438,23 @@
     "SellValue": 2
   },
   {
+    "ID": 40,
+    "Name": "Flooring tile",
+    "Description": "Interlocking wood planks that connect automatically",
+    "Category": "Floor",
+    "ItemTags": [
+      "flooring"
+    ],
+    "MinWeight": 1,
+    "MaxWeight": 1,
+    "SellValue": 10,
+    "IconSource": "Items",
+    "Coord": {
+      "X": 0,
+      "Y": 2
+    }
+  },
+  {
     "ID": 100,
     "Name": "Seeds",
     "Description": "Empty Seed Packet.",

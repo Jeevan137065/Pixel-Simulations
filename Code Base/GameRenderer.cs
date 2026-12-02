@@ -9,6 +9,7 @@ using Pixel_Simulations.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace Pixel_Simulations
 {
@@ -61,7 +62,7 @@ namespace Pixel_Simulations
         public void update(GameTime gameTime)
         {
             var keyboardState = Keyboard.GetState();
-            bool isAlt = keyboardState.IsKeyDown(Keys.LeftAlt) || keyboardState.IsKeyDown(Keys.RightAlt);
+            bool isAlt = keyboardState.IsKeyDown(Keys.LeftControl);
             var frame = _state._fKeyPressedLastFrame;
             _state.GameCamera.Follow(_state.Player.Position, 1f, gameTime);
 
@@ -90,7 +91,10 @@ namespace Pixel_Simulations
                 }
             }
 
-            frame = keyboardState.IsKeyDown(Keys.M) || keyboardState.IsKeyDown(Keys.N) || keyboardState.IsKeyDown(Keys.B) || keyboardState.IsKeyDown(Keys.K);
+            _state._fKeyPressedLastFrame = keyboardState.IsKeyDown(Keys.M) ||
+                               keyboardState.IsKeyDown(Keys.N) ||
+                               keyboardState.IsKeyDown(Keys.B) ||
+                               keyboardState.IsKeyDown(Keys.K); 
             HUD.Update(gameTime);
         }
         private void BuildReflectionCache()
@@ -232,22 +236,17 @@ namespace Pixel_Simulations
 
         private void GenerateDepthAndWaterDataBuffers(SpriteBatch spriteBatch, RectangleF streamBounds, float strength, bool useParallax)
         {
-            Effect zShader = _state.Shaders.Effects["ZDepthShader"];
+            // 1. NATIVE MASK PASS (480p): Draws chunk PNGs containing R:Biome, G:SpawnZone, B:Elevation
+            _pipeline.Begin(RenderLayer.Mask, Color.Black, _state.GameCamera);
+            _depthRenderer.DrawNativeMaskChunks(spriteBatch, _state.TerrainMaskChunks, streamBounds, _state.GameCamera);
 
-            // 1. Water Surface / Wave Data
+            // 2. UNIFIED DEPTH PASS (720p/960p): R:0, G:Screen Sorting Depth, B:Pixel Altitude
+            _pipeline.Begin(RenderLayer.Depth, Color.Black, _state.GameCamera);
+            _state._entityManager.DrawDepthPass(_pipeline._graphicsDevice, _state.GameCamera, useParallax, strength, _state._entityManager._drawList);
+
+            // 3. WATER DATA PASS (720p/960p): Surface Flow & Foam
             _pipeline.Begin(RenderLayer.WaterData, Color.Transparent, _state.GameCamera);
             _depthRenderer.DrawChunks(spriteBatch, _state.TerrainWaterChunks, streamBounds, _state.GameCamera, BlendState.Opaque, Color.White, _state.MaskOffset);
-
-            // 2. Y-DEPTH: R = Volume Height | G = 0 | B = Elevation Mask
-            // Note: Cleared to 0 (ground level altitude). TerrainMaskChunks is NOT drawn here to avoid corrupting Red with Biome IDs!
-            _pipeline.Begin(RenderLayer.YDepth, Color.Transparent, _state.GameCamera);
-            _depthRenderer.DrawMaskElevationToYDepth(spriteBatch, _state.TerrainMaskChunks, streamBounds, _state.GameCamera);
-            _state._entityManager.DrawYDepthPass(_pipeline._graphicsDevice, _state.GameCamera, useParallax, strength, _state._entityManager._drawList);
-
-            // 3. Z-DEPTH: R = Z Sorting Depth | G = Spawns | B = Biomes
-            _pipeline.Begin(RenderLayer.ZDepth, Color.Transparent, _state.GameCamera);
-            _depthRenderer.DrawMaskSpawnsAndBiomesToZDepth(spriteBatch, _state.TerrainMaskChunks, streamBounds, _state.GameCamera);
-            _state._entityManager.DrawZDepthPass(_pipeline._graphicsDevice, _state.GameCamera, zShader, useParallax, strength, _state._entityManager._drawList);
         }
 
         private void RenderAlbedoGeometryAndNormalPasses(SpriteBatch spriteBatch, GameTime gameTime, RectangleF streamBounds, float strength, bool useParallax)
@@ -271,6 +270,7 @@ namespace Pixel_Simulations
                 }
                 spriteBatch.End();
 
+                // Terrain Normal Pass
                 _pipeline.Begin(RenderLayer.Normal, new Color(128, 128, 255, 255), _state.GameCamera);
                 _depthRenderer.DrawChunks(spriteBatch, _state.TerrainNormalChunks, streamBounds, _state.GameCamera, BlendState.Opaque, Color.White, _state.MaskOffset);
                 _state._entityManager.DrawNormalPass(_pipeline._graphicsDevice, _state.GameCamera, _state.Assets, useParallax, strength, _state._entityManager._drawList);
@@ -282,7 +282,7 @@ namespace Pixel_Simulations
                 }
                 spriteBatch.End();
 
-                // Dynamic Layer with multi-strip horizontal wind simulation
+                // Dynamic Entities Pass
                 _pipeline.Begin(RenderLayer.Dynamic, Color.Transparent, _state.GameCamera);
                 _state._entityManager.DrawAlbedoPass(_pipeline._graphicsDevice, _state.GameCamera, useParallax, strength, _state._entityManager._drawList, _state.Weather, gameTime);
 
@@ -293,7 +293,9 @@ namespace Pixel_Simulations
                 }
                 spriteBatch.End();
 
-                _state.Grass.Draw(_state.GameCamera, _pipeline.GetRenderTarget(RenderLayer.ZDepth), _state.Weather);
+                // FIX: Grass tests depth against the consolidated RenderLayer.Depth buffer!
+                _pipeline.Begin(RenderLayer.Dynamic, null, _state.GameCamera);
+                _state.Grass.Draw(_state.GameCamera, _pipeline.GetRenderTarget(RenderLayer.Depth), _state.Weather);
             }
             else
             {
@@ -327,22 +329,20 @@ namespace Pixel_Simulations
         {
             var celestial = ModularBuildingRenderer.GetCelestialState(_state.TimeSystem.TimeOfDay);
 
-            // 1. Render Celestial Ambient Tint into LightMask
             _pipeline.Begin(RenderLayer.LightMask, Color.Transparent, _state.GameCamera);
             if (!celestial.IsDay || celestial.Ambient < 0.30f)
             {
-                // Apply subtle dusk/night tint across the viewport
                 spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
                 Color nightOverlay = celestial.LightColor * (celestial.IsDay ? 0.12f : 0.35f);
                 spriteBatch.FillRectangle(_state.GameCamera.SimViewportRect, nightOverlay);
                 spriteBatch.End();
             }
 
-            // 2. Render Atmospheric Weather & Particles (Outside only)
             _pipeline.Begin(RenderLayer.Shader, Color.Transparent, _state.GameCamera);
             if (!_state.IsInsideBuilding)
             {
-                _state.Shaders.DrawWeatherOverlays(spriteBatch, _state.GameCamera.Position, new Vector2(_pipeline.SimRect.Width, _pipeline.SimRect.Height), _state.Weather, _pipeline.GetRenderTarget(RenderLayer.YDepth));
+                // FIX: Fog samples pixel altitude from RenderLayer.Depth (Blue channel)!
+                _state.Shaders.DrawWeatherOverlays(spriteBatch, _state.GameCamera.Position, new Vector2(_pipeline.SimRect.Width, _pipeline.SimRect.Height), _state.Weather, _pipeline.GetRenderTarget(RenderLayer.Depth));
                 _state.Shaders.DrawParticleWeather(spriteBatch, _state.Weather, _state.GameCamera.SimWVP, (float)gameTime.TotalGameTime.TotalSeconds);
             }
         }
@@ -427,7 +427,7 @@ namespace Pixel_Simulations
         public void Debug_Draw(SpriteBatch spriteBatch, GameTime gameTime = null)
         {
             float lineThick = 1f / _state.GameCamera.Zoom;
-
+            var font = _state.Assets?.customFont ?? UITheme.DefaultFont;
             // 1. PLAYER INTERACTION & PLACEMENT PREVIEW
             if (!_state.IsInventoryOpen && _state.Player != null)
             {
@@ -444,7 +444,6 @@ namespace Pixel_Simulations
             {
                 if (_state.CurrentMap != null)
                 {
-                    var font = _state.Assets?.customFont ?? UITheme.DefaultFont;
 
                     foreach (var bldg in _state.CurrentMap.Layers.OfType<ObjectLayer>().SelectMany(l => l.Objects.OfType<ModularBuildingInstance>()))
                     {
@@ -533,43 +532,185 @@ namespace Pixel_Simulations
             }
 
             // 4. ANIMATED MULTI-STRIP WIND SLICE BOUNDS DEBUG (ALT+G)
-            if (_state.IsDebug(GameBool.ShowGrassDebug) && gameTime != null)
+            if (_state.IsDebug(GameBool.ShowGrassDebug) || (_state.DebugPool.ContainsKey(GameBool.ShowCollision) && _state.DebugPool[GameBool.ShowCollision]))
             {
-                float totalSec = (float)gameTime.TotalGameTime.TotalSeconds;
-                WindWaveSample wind = _state.Weather.SampleWindWave(totalSec, 12.0f);
-
-                foreach (var sprite in _state._entityManager._drawList)
+                foreach (var plant in _state.ActiveSave.ActivePlants)
                 {
-                    if (sprite.HasWindSway)
+                    var def = _state.plantManager.GetPlant(plant.PlantID);
+                    if (def == null) continue;
+
+                    var stage = plant.CurrentStageIndex < def.Stages.Count ? def.Stages[plant.CurrentStageIndex] : null;
+                    bool isHarvestable = stage != null && (stage.IsHarvestable || stage.IsMature || (stage.Drops != null && stage.Drops.Count > 0));
+
+                    float w = (def != null ? def.CellWidth : 1) * 16f;
+                    float h = (def != null ? def.CellHeight : 1) * 16f;
+
+                    RectangleF b = new RectangleF(plant.Position.X - (w / 2f), plant.Position.Y - h, w, h);
+
+                    // Green = Ready to Harvest | Gold = Growing | Red = Rotten / Error
+                    Color boxColor = isHarvestable ? Color.LimeGreen : (stage != null && stage.Name.ToLower().Contains("rot") ? Color.Red : Color.Gold);
+
+                    // Draw footprint box
+                    spriteBatch.DrawRectangle(b, boxColor, lineThick * 1.5f);
+                    spriteBatch.FillRectangle(b, boxColor * 0.15f);
+
+                    // Draw pivot crosshair at feet contact
+                    spriteBatch.DrawLine(plant.Position - new Vector2(3, 0), plant.Position + new Vector2(3, 0), Color.White, lineThick);
+                    spriteBatch.DrawLine(plant.Position - new Vector2(0, 3), plant.Position + new Vector2(0, 3), Color.White, lineThick);
+
+                    // Draw diagnostic label
+                    if (font != null && _state.GameCamera.Zoom >= 0.75f)
                     {
-                        int stripH = Math.Max(1, sprite.StripHeight);
-                        int totalH = sprite.SourceRect.Height;
-                        float w = sprite.SourceRect.Width * sprite.Scale.X;
-                        float pivotY = sprite.Origin.Y * sprite.Scale.Y;
+                        string statusText = isHarvestable ? "[HARVEST]" : $"[{plant.DaysInStage}/{stage?.DaysToGrow ?? 0}d]";
+                        string label = $"{def.Name} {statusText}";
+                        Vector2 textPos = new Vector2(b.X, b.Y - 10f);
+                        spriteBatch.DrawString(font, label, textPos + Vector2.One, Color.Black * 0.9f, 0f, Vector2.Zero, 0.65f / _state.GameCamera.Zoom, SpriteEffects.None, 0f);
+                        spriteBatch.DrawString(font, label, textPos, boxColor, 0f, Vector2.Zero, 0.65f / _state.GameCamera.Zoom, SpriteEffects.None, 0f);
+                    }
+                }
+            }
+            // 5. AUTOTILE 3x3 PIN MATRIX OVERLAY (ALT + A)
+            if (_state.IsDebug(GameBool.ShowAutoTileDebug))
+            {
+                var floorLayer = _state.CurrentMap?.Layers.OfType<TileLayer>().FirstOrDefault(l => l.Name == "Flooring");
+ 
+                // 1. Draw pins for all placed tiles on the Flooring layer
+                if (floorLayer != null)
+                {
+                    RectangleF viewBounds = _state.GetStreamingBounds(_pipeline.NativeRect.Width, _pipeline.NativeRect.Height);
 
-                        for (int y = 0; y < totalH; y += stripH)
+                    foreach (var chunkKvp in floorLayer.Chunks)
+                    {
+                        var chunk = chunkKvp.Value;
+                        float chunkX = chunk.ChunkCoordinate.X * Chunk.CHUNK_SIZE * 16f;
+                        float chunkY = chunk.ChunkCoordinate.Y * Chunk.CHUNK_SIZE * 16f;
+
+                        for (int y = 0; y < Chunk.CHUNK_SIZE; y++)
                         {
-                            int currentStripH = Math.Min(stripH, totalH - y);
-                            float localY = y * sprite.Scale.Y;
+                            for (int x = 0; x < Chunk.CHUNK_SIZE; x++)
+                            {
+                                var tile = chunk.Tiles[x, y];
+                                if (tile == null) continue;
 
-                            // Calculate exact animated horizontal displacement matching the vertex batcher
-                            float shift = EntityManager.CalculateStripDisplacement(
-                                sprite.Position, localY, pivotY,
-                                sprite.Stiffness, sprite.WaveLength, sprite.FlutterStr, wind);
+                                Point cell = new Point(chunkKvp.Key.X * Chunk.CHUNK_SIZE + x, chunkKvp.Key.Y * Chunk.CHUNK_SIZE + y);
+                                Vector2 tileWorldPos = new Vector2(cell.X * 16f, cell.Y * 16f);
 
-                            float top = sprite.Position.Y - (sprite.Origin.Y * sprite.Scale.Y) + localY;
-                            float left = sprite.Position.X - (sprite.Origin.X * sprite.Scale.X) + shift;
+                                string sig = AutoTilePinSolver.Build3x3Signature(floorLayer, cell, tile.TilesetName);
+                                var ruleset = _state.autoTileManager.GetRuleset(tile.TilesetName);
+                                var matchedPiece = ruleset?.MatchPiece(sig);
 
-                            RectangleF animatedSliceRect = new RectangleF(left, top, w, currentStripH * sprite.Scale.Y);
-
-                            // Alpha increases higher up the tree where displacement is greatest
-                            float flexRatio = Math.Min(1.0f, Math.Abs(shift) / 10.0f);
-                            Color sliceColor = Color.Lerp(Color.Cyan * 0.25f, Color.Gold * 0.85f, flexRatio);
-
-                            spriteBatch.DrawRectangle(animatedSliceRect, sliceColor, lineThick);
+                                DrawTilePinMatrix(spriteBatch, tileWorldPos, sig, matchedPiece, tile.Rotation, lineThick, font);
+                            }
                         }
                     }
                 }
+
+                // 2. Draw live preview pin ghost on the cell currently hovered/targeted by player
+                var heldStack = _state.Player?.Inventory?.GetSelectedItem();
+                if (heldStack != null && heldStack.Count > 0)
+                {
+                    var heldItem = _state.ItemManager.GetItem(heldStack.ItemID);
+                    if (heldItem != null && (heldItem.ItemTags.Contains("flooring") || heldItem.ItemTags.Contains("path")))
+                    {
+                        Vector2 lookPos = _state.Player.GetInteractionBox().Center;
+                        Point targetGridCell = GridHelper.GetTileCell(lookPos);
+                        Vector2 previewWorldPos = new Vector2(targetGridCell.X * 16f, targetGridCell.Y * 16f);
+
+                        var previewRuleset = _state.autoTileManager.ResolveRulesetForItem(heldItem);
+                        string atlas = previewRuleset?.TargetAtlas ?? "Farm";
+
+                        string previewSig = floorLayer != null ? AutoTilePinSolver.Build3x3Signature(floorLayer, targetGridCell, atlas) : "000010000";
+                        var previewPiece = previewRuleset?.MatchPiece(previewSig);
+
+                        // Draw ghost outline and pin matrix
+                        spriteBatch.DrawRectangle(new RectangleF(previewWorldPos.X, previewWorldPos.Y, 16f, 16f), Color.Yellow * 0.7f, lineThick * 2f);
+                        DrawTilePinMatrix(spriteBatch, previewWorldPos, previewSig, previewPiece, 0, lineThick, font, isPreview: true);
+                    }
+                }
+            }
+        }
+
+        private void DrawTilePinMatrix(
+    SpriteBatch sb,
+    Vector2 tileOrigin,
+    string signature,
+    AutoTilePieceData piece,
+    int rotation,
+    float lineThick,
+    SpriteFont font,
+    bool isPreview = false)
+        {
+            int[,] pins = AutoTilePinSolver.ParseSignatureToMatrix(signature);
+            float step = 16f / 3f; // ~5.33px per cell
+            float pad = step / 2f; // ~2.66px edge margin
+
+            // 1. Draw Cell Bounding Box
+            Color boxColor = isPreview ? Color.Gold : Color.Cyan * 0.45f;
+            sb.DrawRectangle(new RectangleF(tileOrigin.X, tileOrigin.Y, 16f, 16f), boxColor, lineThick);
+
+            // 2. Precompute Pin World Positions
+            Vector2[,] pinCoords = new Vector2[3, 3];
+            for (int r = 0; r < 3; r++)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    pinCoords[r, c] = new Vector2(tileOrigin.X + pad + (c * step), tileOrigin.Y + pad + (r * step));
+                }
+            }
+
+            // 3. Draw Pin Connections (Matches AutoTileTest.html: cyan stroke between adjacent solid pins)
+            Color connectColor = isPreview ? Color.Yellow * 0.7f : new Color(0, 229, 255, 180);
+            for (int r = 0; r < 3; r++)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    if (pins[r, c] == 1)
+                    {
+                        // Connect Right
+                        if (c + 1 < 3 && pins[r, c + 1] == 1)
+                            sb.DrawLine(pinCoords[r, c], pinCoords[r, c + 1], connectColor, lineThick * 1.5f);
+
+                        // Connect Down
+                        if (r + 1 < 3 && pins[r + 1, c] == 1)
+                            sb.DrawLine(pinCoords[r, c], pinCoords[r + 1, c], connectColor, lineThick * 1.5f);
+                    }
+                }
+            }
+
+            // 4. Draw Pins (Solid Glowing vs Hollow)
+            for (int r = 0; r < 3; r++)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    Vector2 pinPos = pinCoords[r, c];
+                    bool isActive = pins[r, c] == 1;
+
+                    if (isActive)
+                    {
+                        // Center is cyan (#00e5ff), perimeter pins are emerald green (#00e676)
+                        Color pinFill = (r == 1 && c == 1) ? Color.Cyan : Color.LimeGreen;
+                        if (isPreview) pinFill = Color.Gold;
+
+                        sb.FillRectangle(new RectangleF(pinPos.X - 1.2f, pinPos.Y - 1.2f, 2.4f, 2.4f), pinFill);
+                        sb.DrawRectangle(new RectangleF(pinPos.X - 1.2f, pinPos.Y - 1.2f, 2.4f, 2.4f), Color.White, lineThick);
+                    }
+                    else
+                    {
+                        // Hollow inactive pin (#283144)
+                        sb.DrawRectangle(new RectangleF(pinPos.X - 1f, pinPos.Y - 1f, 2f, 2f), new Color(40, 50, 70), lineThick);
+                    }
+                }
+            }
+
+            // 5. Piece Match Telemetry Label
+            if (font != null && _state.GameCamera.Zoom >= 1.0f)
+            {
+                string label = piece != null ? $"{piece.Name} (#{piece.TileID})" : "[No Match]";
+                Vector2 textPos = new Vector2(tileOrigin.X, tileOrigin.Y - 8f);
+                float scale = 0.5f / _state.GameCamera.Zoom;
+
+                sb.DrawString(font, label, textPos + Vector2.One, Color.Black * 0.9f, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+                sb.DrawString(font, label, textPos, isPreview ? Color.Yellow : Color.Cyan, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             }
         }
 

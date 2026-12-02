@@ -40,7 +40,7 @@ namespace Pixel_Simulations.Data
             LoadRoofCatalog(roofPath);
 
             // 2. LOAD MODULAR CATALOG from Assets/Data/modular_catalog.json
-            string modularPath = Path.Combine(dataDir, "catalogA.json");
+            string modularPath = Path.Combine(dataDir, "modular_catalog.json");
             LoadModularCatalog(modularPath);
 
             // 3. LOAD ALL INDIVIDUAL BUILDINGS from Assets/Buildings/*.json

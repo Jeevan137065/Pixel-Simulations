@@ -454,16 +454,27 @@ namespace Pixel_Simulations
 
                 var stage = def.Stages[plant.CurrentStageIndex];
                 var tex = state.Assets.GetAtlas(def.AtlasName);
+                if (tex == null) continue;
 
-                if (tex == null)
+                int spriteX = stage.SpriteX;
+                int spriteY = stage.SpriteY;
+
+                // Pick visual form deterministically based on plant position hash
+                if (stage.Variants != null && stage.Variants.Count > 0)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[EntityManager WARNING] Missing Atlas '{def.AtlasName}' for plant '{def.Name}'.");
-                    continue;
+                    int hash = Math.Abs(((int)plant.Position.X * 73856093) ^ ((int)plant.Position.Y * 19349663));
+                    int variantIndex = hash % (stage.Variants.Count + 1);
+
+                    if (variantIndex > 0)
+                    {
+                        spriteX = stage.Variants[variantIndex - 1].SpriteX;
+                        spriteY = stage.Variants[variantIndex - 1].SpriteY;
+                    }
                 }
 
                 int w = def.CellWidth * 16;
                 int h = def.CellHeight * 16;
-                Rectangle srcRect = new Rectangle(stage.SpriteX * 16, stage.SpriteY * 16, w, h);
+                Rectangle srcRect = new Rectangle(spriteX * 16, spriteY * 16, w, h);
                 Vector2 pivot = new Vector2(w / 2f, h);
 
                 _staticSprites.Add(new RenderableSprite
@@ -869,26 +880,22 @@ namespace Pixel_Simulations
         // ==========================================
         // DEDICATED VOLUME DEPTH PASS
         // ==========================================
-        public void DrawYDepthPass(GraphicsDevice gd, Camera camera, bool enableParallax, float parallaxStrength, List<RenderableSprite> renderList)
+        public void DrawDepthPass(GraphicsDevice gd, Camera camera, bool enableParallax, float parallaxStrength, List<RenderableSprite> renderList)
         {
             if (renderList.Count == 0) return;
 
-            // Write strictly to Red channel (Height) and Alpha
-            gd.BlendState = new BlendState
-            {
-                ColorWriteChannels = ColorWriteChannels.Red | ColorWriteChannels.Alpha,
-                ColorSourceBlend = Blend.SourceAlpha,
-                ColorDestinationBlend = Blend.InverseSourceAlpha,
-                AlphaSourceBlend = Blend.One,
-                AlphaDestinationBlend = Blend.Zero
-            };
+            // Overwrite G (Sorting) and B (Altitude). R is left 0. Alpha is 255.
+            gd.BlendState = BlendState.Opaque;
             gd.DepthStencilState = DepthStencilState.None;
             gd.RasterizerState = RasterizerState.CullNone;
             gd.SamplerStates[0] = SamplerState.PointClamp;
 
             SetupRenderState(gd, camera);
 
-            const float MAX_WORLD_ALTITUDE = 350f; // Baseline altitude range for fog
+            const float MAX_WORLD_ALTITUDE = 350f;
+            float camTop = camera.SimViewBounds.Top;
+            float camHeight = camera.SimViewBounds.Height;
+
             int spriteCount = 0;
             Texture2D currentTexture = null;
 
@@ -910,15 +917,17 @@ namespace Pixel_Simulations
                 float u1 = (sprite.SourceRect.Right * texW) - (0.1f * texW);
                 float v1 = (sprite.SourceRect.Bottom * texH) - (0.1f * texH);
 
-                // Height in world pixels
+                // 1. GREEN CHANNEL: Constant Screen Depth across the entire quad face
+                float screenDepth = DepthUtil.CalculateScreenDepth(sprite.BaseWorldY, camTop, camHeight);
+                byte depthGreen = (byte)(screenDepth * 255f);
+
+                // 2. BLUE CHANNEL: Pixel Altitude gradient (0 at feet, max at top of sprite)
                 float physicalHeight = sprite.SourceRect.Height * sprite.Scale.Y;
+                byte topAltBlue = (byte)MathHelper.Clamp((physicalHeight / MAX_WORLD_ALTITUDE) * 255f, 0f, 255f);
 
-                // Top vertices = Maximum altitude of this sprite above ground
-                byte topRed = (byte)MathHelper.Clamp((physicalHeight / MAX_WORLD_ALTITUDE) * 255f, 0f, 255f);
-
-                // Red = Altitude, Green/Blue = 0 (reserved for future use)
-                Color topColor = new Color(topRed, (byte)0, (byte)0, (byte)255);
-                Color botColor = new Color((byte)0, (byte)0, (byte)0, (byte)255); // Ground contact = 0 altitude
+                // Vertex Colors: R=0, G=ScreenDepth, B=Altitude, A=255
+                Color topColor = new Color(0, (int)depthGreen, topAltBlue, 255);
+                Color botColor = new Color(0, (int)depthGreen, 0, 255); // Ground contact = 0 altitude
 
                 int vIdx = spriteCount * 4;
                 _vertices[vIdx + 0] = new VertexPositionColorTexture(new Vector3(tl, 0), topColor, new Vector2(u0, v0));
@@ -927,66 +936,8 @@ namespace Pixel_Simulations
                 _vertices[vIdx + 3] = new VertexPositionColorTexture(new Vector3(br, 0), botColor, new Vector2(u1, v1));
                 spriteCount++;
             }
+
             if (spriteCount > 0) FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
-        }
-
-        public void DrawZDepthPass(GraphicsDevice gd, Camera camera, Effect zDepthShader, bool enableParallax, float parallaxStrength, List<RenderableSprite> renderList)
-        {
-            if (renderList.Count == 0 || zDepthShader == null) return;
-
-            // Write strictly to Red channel (Screen depth) and Alpha
-            gd.BlendState = new BlendState
-            {
-                ColorWriteChannels = ColorWriteChannels.Red | ColorWriteChannels.Alpha,
-                ColorSourceBlend = Blend.One,
-                ColorDestinationBlend = Blend.Zero
-            };
-            gd.DepthStencilState = DepthStencilState.None;
-            gd.RasterizerState = RasterizerState.CullNone;
-            gd.SamplerStates[0] = SamplerState.PointClamp;
-
-            zDepthShader.Parameters["MatrixTransform"]?.SetValue(camera.ScreenWVP);
-
-            float camTop = camera.SimViewBounds.Top;
-            float camHeight = camera.SimViewBounds.Height;
-
-            int spriteCount = 0;
-            Texture2D currentTexture = null;
-
-            foreach (var sprite in renderList)
-            {
-                if (spriteCount >= MAX_SPRITES || (currentTexture != null && currentTexture != sprite.Texture))
-                {
-                    FlushBatch(gd, zDepthShader, currentTexture, spriteCount);
-                    spriteCount = 0;
-                }
-                currentTexture = sprite.Texture;
-
-                CalculateSpriteGeometry(sprite, camera, enableParallax, parallaxStrength, out Vector2 tl, out Vector2 tr, out Vector2 bl, out Vector2 br);
-
-                float texW = 1f / currentTexture.Width;
-                float texH = 1f / currentTexture.Height;
-                float u0 = (sprite.SourceRect.X * texW) + (0.1f * texW);
-                float v0 = (sprite.SourceRect.Y * texH) + (0.1f * texH);
-                float u1 = (sprite.SourceRect.Right * texW) - (0.1f * texW);
-                float v1 = (sprite.SourceRect.Bottom * texH) - (0.1f * texH);
-
-                // Screen-space sorting depth: 0.001 (top of screen) to 1.0 (bottom of screen)
-                float screenDepth = DepthUtil.CalculateScreenDepth(sprite.BaseWorldY, camTop, camHeight);
-                byte depthByte = (byte)(screenDepth * 255f);
-
-                // Red = Sorting depth, Green/Blue = 0 (reserved for future use)
-                Color depthColor = new Color(depthByte, (byte)0, (byte)0, (byte)255);
-
-                int vIdx = spriteCount * 4;
-                _vertices[vIdx + 0] = new VertexPositionColorTexture(new Vector3(tl, 0f), depthColor, new Vector2(u0, v0));
-                _vertices[vIdx + 1] = new VertexPositionColorTexture(new Vector3(tr, 0f), depthColor, new Vector2(u1, v0));
-                _vertices[vIdx + 2] = new VertexPositionColorTexture(new Vector3(bl, 0f), depthColor, new Vector2(u0, v1));
-                _vertices[vIdx + 3] = new VertexPositionColorTexture(new Vector3(br, 0f), depthColor, new Vector2(u1, v1));
-                spriteCount++;
-            }
-
-            if (spriteCount > 0) FlushBatch(gd, zDepthShader, currentTexture, spriteCount);
         }
         private void FlushBatch(GraphicsDevice gd, Effect effect, Texture2D texture, int spriteCount)
         {

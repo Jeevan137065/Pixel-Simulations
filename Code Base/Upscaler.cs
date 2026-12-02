@@ -8,17 +8,17 @@ namespace Pixel_Simulations
 {
     public enum RenderLayer
     {
-        Albedo,         // 480x270: Static background
-        YDepth,         // 960x540: R: Volume Depth (Altitude), G: , B: Surface Depth
-        ZDepth,         // 960x540: R: Z-Depth (Sorting), G: Spawns (3D shadow), B: Biomes
-        WaterData,      // 960x540 [HalfVector4] R: SDF Shore, G: Flow X, B: Flow Y, A: Dynamic Wave/Ripples
-        Dynamic,        // 960x540: Grass, Player, NPCs (G-Buffer Color)
-        Simulation,     // 480p: For physical items
-        Normal,         // 960x540: Normal maps for lighting
-        LightMask,      // 960x540: HDR Lighting calculation
-        Shader,         // 960p: Weather and atmospheric shader
-        Composite,      // Final: Combined result
-        PostProcess     // Final: After color grading, gusting, etc.
+        Albedo,         // Native 480p: Static background tiles and floor plates
+        Mask,           // Native 480p: Full terrain mask (R: Biome, G: Spawn Zone, B: Elevation)
+        Depth,          // Sim (960p/720p): R: Empty(0), G: Screen Sorting Depth, B: Pixel Altitude
+        WaterData,      // Sim (960p/720p): Water surface flow, foam, and wave vectors
+        Dynamic,        // Sim (960p/720p): Entities, modular buildings, sliced wind trees, grass
+        Simulation,     // Native 480p: Physical placed items
+        Normal,         // Sim (960p/720p): World/tangent normal maps
+        LightMask,      // Sim (960p/720p): Lighting calculations
+        Shader,         // Sim (960p/720p): Weather and atmospheric particles
+        Composite,      // Final 1080p: Composition of native & simulation layers
+        PostProcess     // Final 1080p: Color grading, gusting, vignette
     }
     public class Upscaler
     {
@@ -301,14 +301,13 @@ namespace Pixel_Simulations
             _targets = new Dictionary<RenderLayer, RenderTarget2D>();
             _debugCycleOrder = new List<RenderLayer>
         {
-            RenderLayer.Composite,
-            RenderLayer.Albedo,
-            RenderLayer.Dynamic,
-            //RenderLayer.Normal,
-            RenderLayer.YDepth,
-            RenderLayer.ZDepth,
-            //RenderLayer.LightMask,
-            //RenderLayer.WaterData
+           RenderLayer.Composite,
+                RenderLayer.Albedo,
+                RenderLayer.Mask,
+                RenderLayer.Depth,
+                RenderLayer.Dynamic,
+                RenderLayer.Normal,
+                //RenderLayer.WaterData
         };
 
             MicroRTs = new MicroRenderTargetPool(graphicsDevice);
@@ -317,16 +316,16 @@ namespace Pixel_Simulations
 
         private void InitializeTargets()
         {
-            // 1. MASTER NATIVE TARGETS (960x540)
+            // 1. NATIVE 480p RESOLUTION TARGETS
             _targets[RenderLayer.Albedo] = new RenderTarget2D(_graphicsDevice, MASTER_NAT_W, MASTER_NAT_H, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
             _targets[RenderLayer.Simulation] = new RenderTarget2D(_graphicsDevice, MASTER_NAT_W, MASTER_NAT_H, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
-
-            // 2. MASTER SIMULATION TARGETS (1920x1080)
-            _targets[RenderLayer.YDepth] = new RenderTarget2D(_graphicsDevice, MASTER_SIM_W, MASTER_SIM_H, false,
+            _targets[RenderLayer.Mask] = new RenderTarget2D(_graphicsDevice, MASTER_NAT_W, MASTER_NAT_H, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
-            _targets[RenderLayer.ZDepth] = new RenderTarget2D(_graphicsDevice, MASTER_SIM_W, MASTER_SIM_H, false,
+
+            // 2. SIMULATION (720p / 960p) RESOLUTION TARGETS
+            _targets[RenderLayer.Depth] = new RenderTarget2D(_graphicsDevice, MASTER_SIM_W, MASTER_SIM_H, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
             _targets[RenderLayer.WaterData] = new RenderTarget2D(_graphicsDevice, MASTER_SIM_W, MASTER_SIM_H, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
@@ -339,7 +338,7 @@ namespace Pixel_Simulations
             _targets[RenderLayer.Shader] = new RenderTarget2D(_graphicsDevice, MASTER_SIM_W, MASTER_SIM_H, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
 
-            // 3. FINAL PRESENTATION TARGETS (1920x1080)
+            // 3. FINAL 1080p PRESENTATION TARGETS
             _targets[RenderLayer.Composite] = new RenderTarget2D(_graphicsDevice, FinalRect.Width, FinalRect.Height, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
             _targets[RenderLayer.PostProcess] = new RenderTarget2D(_graphicsDevice, FinalRect.Width, FinalRect.Height, false,
@@ -374,13 +373,14 @@ namespace Pixel_Simulations
         {
             _graphicsDevice.SetRenderTarget(_targets[layer]);
 
-            // Dynamically assign active hardware viewport to match the (A x B) camera view
             if (camera != null)
             {
-                if (layer == RenderLayer.Albedo || layer == RenderLayer.Simulation)
+                // Native 480p targets use NativeViewportRect
+                if (layer == RenderLayer.Albedo || layer == RenderLayer.Simulation || layer == RenderLayer.Mask)
                 {
                     _graphicsDevice.Viewport = new Viewport(camera.NativeViewportRect);
                 }
+                // Simulation targets use SimViewportRect
                 else if (layer != RenderLayer.Composite && layer != RenderLayer.PostProcess)
                 {
                     _graphicsDevice.Viewport = new Viewport(camera.SimViewportRect);
@@ -413,16 +413,13 @@ namespace Pixel_Simulations
             _graphicsDevice.Clear(Color.Black);
 
             spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.PointClamp);
-
-            // 1. Draw Albedo (480p Map Tiles & Floorplates)
+            // 1. Draw 480p Native Albedo
             spriteBatch.Draw(_targets[RenderLayer.Albedo], FinalRect, camera.NativeViewportRect, Color.White);
-
-            // 2. Draw Dynamic Layer (960p Dynamic: Entities, Buildings, and Grass)
+            // 2. Draw Simulation Dynamic Layer
             spriteBatch.Draw(_targets[RenderLayer.Dynamic], FinalRect, camera.SimViewportRect, Color.White);
-
             spriteBatch.End();
 
-            // 3. Draw Light Mask (960p Lighting Overlay)
+            // 3. Draw Lighting
             spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.PointClamp);
             spriteBatch.Draw(_targets[RenderLayer.LightMask], FinalRect, camera.SimViewportRect, Color.White);
             spriteBatch.End();
@@ -454,7 +451,6 @@ namespace Pixel_Simulations
                 }
             }
 
-            // Output to BackBuffer
             _graphicsDevice.SetRenderTarget(null);
             _graphicsDevice.Viewport = new Viewport(FinalRect);
             _graphicsDevice.Clear(Color.Black);
@@ -467,8 +463,7 @@ namespace Pixel_Simulations
             }
             else
             {
-                // Debug RT View: Extract active viewport
-                Rectangle srcRect = (_currentDebugView == RenderLayer.Albedo || _currentDebugView == RenderLayer.Simulation)
+                Rectangle srcRect = (_currentDebugView == RenderLayer.Albedo || _currentDebugView == RenderLayer.Simulation || _currentDebugView == RenderLayer.Mask)
                     ? camera.NativeViewportRect
                     : camera.SimViewportRect;
 
@@ -479,3 +474,4 @@ namespace Pixel_Simulations
         }
     }
 }
+

@@ -38,7 +38,7 @@ namespace Pixel_Simulations.Data
                     case LayerType.Tile: DrawTileLayer(sb, layer as TileLayer); break;
                     case LayerType.Object: DrawObjectLayer(sb, layer as ObjectLayer); break;
                     case LayerType.Control: DrawControlLayer(sb, layer as ControlLayer); break;
-                    case LayerType.Mask: DrawMaskLayer(sb, layer as MaskLayer); DrawMaskLayer(sb, layer as MaskLayer); break; // Add this!
+                    case LayerType.Mask: DrawMaskLayer(sb, layer as MaskLayer); break; // Add this!
                 }
             }
         }
@@ -320,7 +320,6 @@ namespace Pixel_Simulations.Data
             if (_map == null) return;
 
             RectangleF streamBounds = _gameState.GetStreamingBounds(_nativeScreenWidth, _nativeScreenHeight);
-            // Loop backwards for correct visual order (top layers in list are drawn last)
             for (int i = _map.Layers.Count - 1; i >= 0; i--)
             {
                 var layer = _map.Layers[i];
