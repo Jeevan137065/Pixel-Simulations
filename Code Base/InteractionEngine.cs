@@ -163,40 +163,23 @@ namespace Pixel_Simulations
         // ==============================================================
         public void SendPayload(GameEntity targetEntity, InteractionPayload payload)
         {
-            Vector2 cellCenter = new Vector2(payload.TargetCell.X * 16 + 8, payload.TargetCell.Y * 16 + 8);
             var heldItem = payload.Medium;
-
-            var hitPlant = FindPlantAt(cellCenter) ?? FindPlantAtCell(payload.TargetCell);
-            if (hitPlant != null)
-            {
-                if (TryInteractWithPlant(hitPlant)) return;
-            }
+            Vector2 cellCenter = new Vector2(payload.TargetCell.X * 16 + 8, payload.TargetCell.Y * 16 + 8);
 
             if (payload.ActionType == "Use" && heldItem != null)
             {
-                var tilledLayer = GetOrCreateTilledLayer();
-                var existingTile = tilledLayer.GetTileAt(payload.TargetCell);
                 bool inFarmZone = IsFarmZone(cellCenter);
 
                 if (heldItem.ItemTags.Contains("tilling") && inFarmZone)
                 {
-                    if (existingTile != null && (existingTile.TileID == TILE_TILLED_DIRT || existingTile.TileID == TILE_WATERED_DIRT)) return;
-
-                    _state.Debug_LastCommand = "Tilled Soil (ID 2)";
-                    _bus.Publish(new PlaceTileCommand(tilledLayer, payload.TargetCell, new TileInfo("Farm", TILE_TILLED_DIRT)));
+                    _bus.Publish(new TillSoilGameCommand { TargetCell = payload.TargetCell, ToolItem = heldItem });
                     return;
                 }
 
                 if (heldItem.ItemTags.Contains("watering"))
                 {
-                    if (existingTile != null && existingTile.TileID == TILE_TILLED_DIRT)
-                    {
-                        _state.Debug_LastCommand = "Watered Soil (ID 3)";
-                        _bus.Publish(new PlaceTileCommand(tilledLayer, payload.TargetCell, new TileInfo("Farm", TILE_WATERED_DIRT)));
-
-                        if (hitPlant != null) hitPlant.IsWateredToday = true;
-                        return;
-                    }
+                    _bus.Publish(new WaterSoilGameCommand { TargetCell = payload.TargetCell, ToolItem = heldItem });
+                    return;
                 }
             }
         }

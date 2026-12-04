@@ -1,280 +1,217 @@
 [
-    {
-        "ID": "tpl_doorway",
-        "Name": "Doorway Trigger",
-        "Category": "Building",
-        "Description": "Attaches directional transition triggers to entrance cutouts",
-        "Properties": {
-            "TriggerType": {
-                "Type": 0,
-                "Value": "Doorway"
-            },
-            "EntryDir": {
-                "Type": 0,
-                "Value": "North"
-            },
-            "ExitDir": {
-                "Type": 0,
-                "Value": "South"
-            }
-        }
-    },
-    {
-        "ID": "tpl_building_facade",
-        "Name": "Facade Building",
-        "Category": "Building",
-        "Description": "Configures building facade roof culling and interior states",
-        "Properties": {
-            "Type": {
-                "Type": 0,
-                "Value": "Building"
-            },
-            "PlayerInside": {
-                "Type": 3,
-                "Value": "False"
-            }
-        }
-    },
-    {
-        "ID": "tpl_foliage_tree",
-        "Name": "Tree / Foliage",
-        "Category": "Nature",
-        "Description": "Configures wind sway, seasonal foliage, and fruit yields",
-        "Properties": {
-            "Type": {
-                "Type": 0,
-                "Value": "Tree"
-            },
-            "Chopped": {
-                "Type": 3,
-                "Value": "False"
-            },
-            "HasFruit": {
-                "Type": 3,
-                "Value": "False"
-            },
-            "HasMoss": {
-                "Type": 3,
-                "Value": "False"
-            }
-        }
-    },
-    {
-        "ID": "tpl_light_emitter",
-        "Name": "Dynamic Light Source",
-        "Category": "Lighting",
-        "Description": "Parameters for point or extruded spotlighting",
-        "Properties": {
-            "Color": {
-                "Type": 0,
-                "Value": "255,220,150,255"
-            },
-            "Intensity": {
-                "Type": 2,
-                "Value": "1.0"
-            },
-            "Flicker": {
-                "Type": 3,
-                "Value": "False"
-            }
-        }
-    },
-    {
-        "ID": "tpl_reflection_surface",
-        "Name": "Reflection Mirror / Water",
-        "Category": "Shading",
-        "Description": "Planar reflection parameters",
-        "Properties": {
-            "Direction": {
-                "Type": 3,
-                "Value": "True"
-            },
-            "Blur": {
-                "Type": 2,
-                "Value": "1.5"
-            },
-            "RippleSpeed": {
-                "Type": 2,
-                "Value": "0.5"
-            },
-            "Tint": {
-                "Type": 0,
-                "Value": "128,180,255,200"
-            }
-        }
-    },
-    {
-        "ID": "Wall A",
-        "Name": "Wall_Collision",
-        "Category": "Building",
-        "Description": "",
-        "Properties": {
-            "CollisionSides": {
-                "Type": 0,
-                "Value": "Bottom"
-            }
-        }
-    },
-    {
-        "ID": "tpl_custom_7",
-        "Name": "Fence",
-        "Category": "Building",
-        "Description": "",
-        "Properties": {
-            "CollisionSides": {
-                "Type": 0,
-                "Value": "Bottom"
-            },
-            "CanVault": {
-                "Type": 3,
-                "Value": "True"
-            }
-        }
-    },
-
-
-    {
-        "ID": "light_street_lamp",
-        "Name": "Street Lamp",
-        "Category": "Lighting",
-        "Description": "Elevated warm light pole with casting shadows",
-        "Properties": {
-            "HasLight": {
-                "Type": 3,
-                "Value": "True"
-            },
-            "HeightZ": {
-                "Type": 2,
-                "Value": "64"
-            },
-            "Radius": {
-                "Type": 2,
-                "Value": "160"
-            },
-            "Intensity": {
-                "Type": 2,
-                "Value": "1.4"
-            },
-            "LightColor": {
-                "Type": 0,
-                "Value": "255,220,140"
-            },
-            "CastShadows": {
-                "Type": 3,
-                "Value": "True"
-            },
-            "IsFlickering": {
-                "Type": 3,
-                "Value": "False"
-            }
-        }
-    },
-    {
-        "ID": "light_campfire",
-        "Name": "Campfire",
-        "Category": "Lighting",
-        "Description": "Ground-level flickering fire with dynamic intensity",
-        "Properties": {
-            "HasLight": {
-                "Type": 3,
-                "Value": "True"
-            },
-            "HeightZ": {
-                "Type": 2,
-                "Value": "8"
-            },
-            "Radius": {
-                "Type": 2,
-                "Value": "120"
-            },
-            "Intensity": {
-                "Type": 2,
-                "Value": "1.5"
-            },
-            "LightColor": {
-                "Type": 0,
-                "Value": "255,130,40"
-            },
-            "CastShadows": {
-                "Type": 3,
-                "Value": "True"
-            },
-            "IsFlickering": {
-                "Type": 3,
-                "Value": "True"
-            }
-        }
-    },
-    {
-        "ID": "light_wall_torch",
-        "Name": "Wall Torch",
-        "Category": "Lighting",
-        "Description": "Mid-height flickering torch for building walls",
-        "Properties": {
-            "HasLight": {
-                "Type": 3,
-                "Value": "True"
-            },
-            "HeightZ": {
-                "Type": 2,
-                "Value": "32"
-            },
-            "Radius": {
-                "Type": 2,
-                "Value": "95"
-            },
-            "Intensity": {
-                "Type": 2,
-                "Value": "1.2"
-            },
-            "LightColor": {
-                "Type": 0,
-                "Value": "255,160,60"
-            },
-            "CastShadows": {
-                "Type": 3,
-                "Value": "True"
-            },
-            "IsFlickering": {
-                "Type": 3,
-                "Value": "True"
-            }
-        }
-    },
-    {
-        "ID": "light_window_glow",
-        "Name": "Window Glow",
-        "Category": "Lighting",
-        "Description": "Soft interior light spilling through windows",
-        "Properties": {
-            "HasLight": {
-                "Type": 3,
-                "Value": "True"
-            },
-            "HeightZ": {
-                "Type": 2,
-                "Value": "24"
-            },
-            "Radius": {
-                "Type": 2,
-                "Value": "70"
-            },
-            "Intensity": {
-                "Type": 2,
-                "Value": "0.9"
-            },
-            "LightColor": {
-                "Type": 0,
-                "Value": "255,230,160"
-            },
-            "CastShadows": {
-                "Type": 3,
-                "Value": "False"
-            },
-            "IsFlickering": {
-                "Type": 3,
-                "Value": "False"
-            }
-        }
+  {
+    "ID": "tpl_doorway",
+    "Name": "Doorway Trigger",
+    "Category": "Building",
+    "Description": "Attaches directional transition triggers to entrance cutouts",
+    "Tags": [ 7 ],
+    "Properties": {
+      "TriggerType": { "Type": 0, "Value": "Doorway" },
+      "EntryDir": { "Type": 0, "Value": "North" },
+      "ExitDir": { "Type": 0, "Value": "South" }
     }
+  },
+  {
+    "ID": "tpl_building_facade",
+    "Name": "Facade Building",
+    "Category": "Building",
+    "Description": "Configures building facade roof culling and interior states",
+    "Tags": [ 2 ],
+    "Properties": {
+      "Type": { "Type": 0, "Value": "Building" },
+      "PlayerInside": { "Type": 3, "Value": "False" }
+    }
+  },
+  {
+    "ID": "tpl_foliage_tree",
+    "Name": "Tree / Foliage (Fellable)",
+    "Category": "Nature",
+    "Description": "Configures wind sway, seasonal foliage, and links to oak felling loot table",
+    "Tags": [ 110, 2, 100 ],
+    "Properties": {
+      "Type": { "Type": 0, "Value": "Tree" },
+      "Chopped": { "Type": 3, "Value": "False" },
+      "LootTable": { "Type": 0, "Value": "loot_tree_oak" },
+      "StumpLootTable": { "Type": 0, "Value": "loot_stump_hardwood" }
+    }
+  },
+  {
+    "ID": "tree_pine",
+    "Name": "Pine Tree",
+    "Category": "Nature",
+    "Description": "Evergreen tree yielding Pine Logs and Cones",
+    "Tags": [ 110, 2, 100 ],
+    "Properties": {
+      "Type": { "Type": 0, "Value": "Tree" },
+      "Chopped": { "Type": 3, "Value": "False" },
+      "LootTable": { "Type": 0, "Value": "loot_tree_pine" },
+      "StumpLootTable": { "Type": 0, "Value": "loot_stump_hardwood" }
+    }
+  },
+  {
+    "ID": "tree_birch",
+    "Name": "Birch Tree",
+    "Category": "Nature",
+    "Description": "Slender tree yielding Birch Wood and Bark",
+    "Tags": [ 110, 2, 100 ],
+    "Properties": {
+      "Type": { "Type": 0, "Value": "Tree" },
+      "Chopped": { "Type": 3, "Value": "False" },
+      "LootTable": { "Type": 0, "Value": "loot_tree_birch" },
+      "StumpLootTable": { "Type": 0, "Value": "loot_stump_hardwood" }
+    }
+  },
+  {
+    "ID": "tree_decorative",
+    "Name": "Town Tree (Permanent)",
+    "Category": "Nature",
+    "Description": "Protected town foliage. Solid collision but cannot be chopped",
+    "Tags": [ 2, 100 ],
+    "Properties": {
+      "Type": { "Type": 0, "Value": "Tree" }
+    }
+  },
+  {
+    "ID": "rock_stone",
+    "Name": "Stone Boulder",
+    "Category": "Mining",
+    "Description": "Common quarry rock yielding Stone",
+    "Tags": [ 111, 2 ],
+    "Properties": {
+      "Type": { "Type": 0, "Value": "Rock" },
+      "LootTable": { "Type": 0, "Value": "loot_rock_stone" }
+    }
+  },
+  {
+    "ID": "rock_copper",
+    "Name": "Copper Vein",
+    "Category": "Mining",
+    "Description": "Surface mineral deposit yielding Stone and Copper Ore",
+    "Tags": [ 111, 2 ],
+    "Properties": {
+      "Type": { "Type": 0, "Value": "Rock" },
+      "LootTable": { "Type": 0, "Value": "loot_rock_copper" }
+    }
+  },
+  {
+    "ID": "rock_iron",
+    "Name": "Iron Deposit",
+    "Category": "Mining",
+    "Description": "Heavy ore vein yielding Stone and Iron Ore",
+    "Tags": [ 111, 2 ],
+    "Properties": {
+      "Type": { "Type": 0, "Value": "Rock" },
+      "LootTable": { "Type": 0, "Value": "loot_rock_iron" }
+    }
+  },
+  {
+    "ID": "tpl_light_emitter",
+    "Name": "Dynamic Light Source",
+    "Category": "Lighting",
+    "Description": "Parameters for point or extruded spotlighting",
+    "Tags": [ 10 ],
+    "Properties": {
+      "Color": { "Type": 0, "Value": "255,220,150,255" },
+      "Intensity": { "Type": 2, "Value": "1.0" },
+      "Flicker": { "Type": 3, "Value": "False" }
+    }
+  },
+  {
+    "ID": "light_street_lamp",
+    "Name": "Street Lamp",
+    "Category": "Lighting",
+    "Description": "Elevated warm light pole with casting shadows",
+    "Tags": [ 10, 2 ],
+    "Properties": {
+      "HasLight": { "Type": 3, "Value": "True" },
+      "HeightZ": { "Type": 2, "Value": "64" },
+      "Radius": { "Type": 2, "Value": "160" },
+      "Intensity": { "Type": 2, "Value": "1.4" },
+      "LightColor": { "Type": 0, "Value": "255,220,140" },
+      "CastShadows": { "Type": 3, "Value": "True" },
+      "IsFlickering": { "Type": 3, "Value": "False" }
+    }
+  },
+  {
+    "ID": "light_campfire",
+    "Name": "Campfire",
+    "Category": "Lighting",
+    "Description": "Ground-level flickering fire with dynamic intensity",
+    "Tags": [ 10 ],
+    "Properties": {
+      "HasLight": { "Type": 3, "Value": "True" },
+      "HeightZ": { "Type": 2, "Value": "8" },
+      "Radius": { "Type": 2, "Value": "120" },
+      "Intensity": { "Type": 2, "Value": "1.5" },
+      "LightColor": { "Type": 0, "Value": "255,130,40" },
+      "CastShadows": { "Type": 3, "Value": "True" },
+      "IsFlickering": { "Type": 3, "Value": "True" }
+    }
+  },
+  {
+    "ID": "light_wall_torch",
+    "Name": "Wall Torch",
+    "Category": "Lighting",
+    "Description": "Mid-height flickering torch for building walls",
+    "Tags": [ 10 ],
+    "Properties": {
+      "HasLight": { "Type": 3, "Value": "True" },
+      "HeightZ": { "Type": 2, "Value": "32" },
+      "Radius": { "Type": 2, "Value": "95" },
+      "Intensity": { "Type": 2, "Value": "1.2" },
+      "LightColor": { "Type": 0, "Value": "255,160,60" },
+      "CastShadows": { "Type": 3, "Value": "True" },
+      "IsFlickering": { "Type": 3, "Value": "True" }
+    }
+  },
+  {
+    "ID": "light_window_glow",
+    "Name": "Window Glow",
+    "Category": "Lighting",
+    "Description": "Soft interior light spilling through windows",
+    "Tags": [ 10 ],
+    "Properties": {
+      "HasLight": { "Type": 3, "Value": "True" },
+      "HeightZ": { "Type": 2, "Value": "24" },
+      "Radius": { "Type": 2, "Value": "70" },
+      "Intensity": { "Type": 2, "Value": "0.9" },
+      "LightColor": { "Type": 0, "Value": "255,230,160" },
+      "CastShadows": { "Type": 3, "Value": "False" },
+      "IsFlickering": { "Type": 3, "Value": "False" }
+    }
+  },
+  {
+    "ID": "tpl_reflection_surface",
+    "Name": "Reflection Mirror / Water",
+    "Category": "Shading",
+    "Description": "Planar reflection parameters",
+    "Tags": [ 12 ],
+    "Properties": {
+      "Direction": { "Type": 3, "Value": "True" },
+      "Blur": { "Type": 2, "Value": "1.5" },
+      "RippleSpeed": { "Type": 2, "Value": "0.5" },
+      "Tint": { "Type": 0, "Value": "128,180,255,200" }
+    }
+  },
+  {
+    "ID": "Wall A",
+    "Name": "Wall_Collision",
+    "Category": "Building",
+    "Description": "Base solid wall segment blocking player foot movement",
+    "Tags": [ 2 ],
+    "Properties": {
+      "CollisionSides": { "Type": 0, "Value": "Bottom" }
+    }
+  },
+  {
+    "ID": "tpl_custom_7",
+    "Name": "Fence",
+    "Category": "Building",
+    "Description": "Vaultable waist-height boundary fence",
+    "Tags": [ 2 ],
+    "Properties": {
+      "CollisionSides": { "Type": 0, "Value": "Bottom" },
+      "CanVault": { "Type": 3, "Value": "True" }
+    }
+  }
 ]

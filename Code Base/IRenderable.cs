@@ -1,6 +1,9 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using MonoGame.Extended;
+using Pixel_Simulations.Data;
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 
@@ -20,6 +23,7 @@ namespace Pixel_Simulations
 
     public struct RenderableSprite
     {
+        public GameEntity Entity;
         public string AtlasName;
         public Texture2D Texture;
         public Vector2 Position;
@@ -45,6 +49,92 @@ namespace Pixel_Simulations
         public float FlutterStr;
 
     }
+
+
+    public class GameEntity
+    {
+        public MapObject BaseData { get; set; }
+        public ObjectPrefab Prefab { get; set; }
+        public Vector2 Position { get; set; }
+        public bool IsActive { get; set; } = true;
+        public HashSet<int> ActiveTags { get; set; } = new HashSet<int>();
+
+        // Hit Durability & Shake Physics
+        public int CurrentHealth { get; set; } = -1;
+        public float ShakeTimer { get; set; } = 0f;
+        public float ShakeDirection { get; set; } = 1f;
+
+        public string GetProperty(string key, string fallback = "")
+        {
+            if (BaseData != null && BaseData.Properties.TryGetValue(key, out var prop)) return prop.Value;
+            if (Prefab != null && Prefab.Properties.TryGetValue(key, out var pProp)) return pProp.Value;
+            return fallback;
+        }
+
+        public int GetInt(string key, int fallback = 0)
+        {
+            string val = GetProperty(key, null);
+            return (val != null && int.TryParse(val, out int res)) ? res : fallback;
+        }
+
+        public float GetFloat(string key, float fallback = 0f)
+        {
+            string val = GetProperty(key, null);
+            return (val != null && float.TryParse(val, out float res)) ? res : fallback;
+        }
+
+        public bool GetBool(string key, bool fallback = false)
+        {
+            string val = GetProperty(key, null);
+            return (val != null) ? (val.Equals("True", StringComparison.OrdinalIgnoreCase) || val == "1") : fallback;
+        }
+    }
+
+    public class CachedRenderRegion
+    {
+        public string ID { get; set; }
+        public RectangleF Bounds { get; set; }
+        public VertexPositionColor[] Vertices { get; set; }
+        public int PrimitiveCount { get; set; }
+        public PrimitiveType PrimitiveType { get; set; }
+        public Color Tint { get; set; }
+        public bool IsNegative { get; set; }
+        public float Blur { get; set; }
+        public float RippleSpeed { get; set; }
+        public float Offset { get; set; }
+    }
+
+
+
+    public class FallingTreeInstance
+    {
+        public Texture2D Texture;
+        public Vector2 Position;
+        public Vector2 Origin;
+        public float Rotation;
+        public float Direction; // +1.0 (Falls Right), -1.0 (Falls Left)
+        public float Timer = 0f;
+        public const float DURATION = 1.15f;
+        public bool IsFinished = false;
+
+        public GameEntity SourceEntity;
+        public ItemDefinition Tool;
+        public NewPlayer Player;
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
 
 

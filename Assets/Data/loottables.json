@@ -1,0 +1,64 @@
+[
+  {
+    "ID": "loot_tree",
+    "Name": "Default Tree Drops",
+    "Category": "Nature",
+    "Action": "Chop",
+    "RequiredToolUsage": "chopping",
+    "TargetTag": "CHOPPABLE",
+    "Drops": [
+      {
+        "Label": "10",
+        "ItemID": 10,
+        "MinCount": 3,
+        "MaxCount": 5,
+        "Chance": 1,
+        "RequiredGrade": ""
+      },
+      {
+        "Label": "12",
+        "ItemID": 12,
+        "MinCount": 1,
+        "MaxCount": 2,
+        "Chance": 0.35,
+        "RequiredGrade": ""
+      }
+    ]
+  },
+  {
+    "ID": "loot_stump_hardwood",
+    "Name": "Tree Stump Hardwood",
+    "Category": "Nature",
+    "Action": "ChopStump",
+    "RequiredToolUsage": "chopping",
+    "TargetTag": "CHOPPABLE",
+    "Drops": [
+      {
+        "Label": "Hardwood",
+        "ItemID": 15,
+        "MinCount": 2,
+        "MaxCount": 2,
+        "Chance": 1,
+        "RequiredGrade": ""
+      }
+    ]
+  },
+  {
+    "ID": "loot_rock",
+    "Name": "Rock Vein",
+    "Category": "Mining",
+    "Action": "Mine",
+    "RequiredToolUsage": "mining",
+    "TargetTag": "MINEABLE",
+    "Drops": [
+      {
+        "Label": "30",
+        "ItemID": 30,
+        "MinCount": 1,
+        "MaxCount": 3,
+        "Chance": 1,
+        "RequiredGrade": ""
+      }
+    ]
+  }
+]

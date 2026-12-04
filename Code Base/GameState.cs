@@ -70,6 +70,7 @@ namespace Pixel_Simulations
         public BuildingManager BuildingManager { get; } = new BuildingManager();
         public AutoTileManager autoTileManager = new AutoTileManager();
         public PlantManager plantManager;
+        public LootManager LootManager { get; private set; }
         public GrassSystem Grass { get; private set; }
         public NoiseManager ns { get; set; }
         //useful objects
@@ -110,6 +111,7 @@ namespace Pixel_Simulations
             WarpManager = new MapWarpManager(this);
             Interactions = new InteractionManager();
             plantManager = new PlantManager();
+            LootManager = new LootManager(this);
             _entityManager = entityManager;
         }
 
@@ -169,6 +171,7 @@ namespace Pixel_Simulations
             tagManager.Load(Path.Combine(readData, "tags.json"));
             ItemManager.Load(Path.Combine(readData, "items.json"), Path.Combine(readData, "physical_items.json"));
             Interactions.Load(Path.Combine(readData, "interactions.json"));
+            LootManager.Load(Path.Combine(readData, "loottables.json"));
             TimeSystem.LoadContent(Path.Combine(readData, "TimeOfDay.json"));
             string autoTilesPath = Path.Combine(readData, "autotiles.json");
             autoTileManager.Load(autoTilesPath);
@@ -194,7 +197,7 @@ namespace Pixel_Simulations
             System.Diagnostics.Debug.WriteLine($"[GameState] : Plant manager loaded. Plants count Count = {plantManager.Plants.Count}");
             System.Diagnostics.Debug.WriteLine($"[GameState] : Buildings loaded. Count = {BuildingManager.Buildings.Count},");
             System.Diagnostics.Debug.WriteLine($"[GameState] : Mask Data loaded.Count RGB = {MaskData.Biomes.Count},{MaskData.Spawns.Count},{MaskData.Elevations.Count}");
-            //System.Diagnostics.Debug.WriteLine($"[GameState] : Tags loaded. Tags Count = {tagManager.Tags.Count}");
+            System.Diagnostics.Debug.WriteLine($"[GameState] : Loot Rules loaded.Count = {LootManager.Tables.Count}");
             //System.Diagnostics.Debug.WriteLine($"[GameState] : ITEM MANAGER loaded. Items Count = {ItemManager.Items.Count},{ItemManager.PhysicalItems.Count}");
             //System.Diagnostics.Debug.WriteLine($"[GameState] : Prefabs loaded. Prefab Count = {PrefabManager.Prefabs.Count}");
 

@@ -865,7 +865,9 @@
             "X": -99.61929,
             "Y": 448.59525
           },
-          "Tags": [],
+          "Tags": [
+            110
+          ],
           "Properties": {
             "Type": {
               "Type": 0,
@@ -904,7 +906,9 @@
             "X": -102.819305,
             "Y": 608.06226
           },
-          "Tags": [],
+          "Tags": [
+            110
+          ],
           "Properties": {
             "Type": {
               "Type": 0,
@@ -1012,11 +1016,27 @@
             "X": -376.60117,
             "Y": 504.89288
           },
-          "Tags": [],
+          "Tags": [
+            110,
+            2,
+            100
+          ],
           "Properties": {
             "Type": {
               "Type": 0,
               "Value": "Tree"
+            },
+            "Chopped": {
+              "Type": 3,
+              "Value": "False"
+            },
+            "LootTable": {
+              "Type": 0,
+              "Value": "loot_tree_oak"
+            },
+            "StumpLootTable": {
+              "Type": 0,
+              "Value": "loot_stump_hardwood"
             }
           },
           "Links": []
@@ -1066,6 +1086,31 @@
             "IsFlickering": {
               "Type": 3,
               "Value": "True"
+            }
+          },
+          "Links": []
+        },
+        {
+          "Type": 0,
+          "PrefabID": "Bush B",
+          "Scale": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "Rotation": 0.0,
+          "ID": "091d003c",
+          "Name": "Bush B_2",
+          "Position": {
+            "X": -234.56659,
+            "Y": 556.2334
+          },
+          "Tags": [
+            111
+          ],
+          "Properties": {
+            "Type": {
+              "Type": 0,
+              "Value": "Tree"
             }
           },
           "Links": []

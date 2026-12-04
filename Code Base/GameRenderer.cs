@@ -595,8 +595,8 @@ namespace Pixel_Simulations
                                 Point cell = new Point(chunkKvp.Key.X * Chunk.CHUNK_SIZE + x, chunkKvp.Key.Y * Chunk.CHUNK_SIZE + y);
                                 Vector2 tileWorldPos = new Vector2(cell.X * 16f, cell.Y * 16f);
 
-                                string sig = AutoTilePinSolver.Build3x3Signature(floorLayer, cell, tile.TilesetName);
                                 var ruleset = _state.autoTileManager.GetRuleset(tile.TilesetName);
+                                string sig = AutoTilePinSolver.Build3x3Signature(floorLayer, cell, ruleset.TargetAtlas);
                                 var matchedPiece = ruleset?.MatchPiece(sig);
 
                                 DrawTilePinMatrix(spriteBatch, tileWorldPos, sig, matchedPiece, tile.Rotation, lineThick, font);
@@ -619,7 +619,7 @@ namespace Pixel_Simulations
                         var previewRuleset = _state.autoTileManager.ResolveRulesetForItem(heldItem);
                         string atlas = previewRuleset?.TargetAtlas ?? "Farm";
 
-                        string previewSig = floorLayer != null ? AutoTilePinSolver.Build3x3Signature(floorLayer, targetGridCell, atlas) : "000010000";
+                        string previewSig = floorLayer != null ? AutoTilePinSolver.Build3x3Signature(floorLayer, targetGridCell, previewRuleset.TargetAtlas) : "000010000";
                         var previewPiece = previewRuleset?.MatchPiece(previewSig);
 
                         // Draw ghost outline and pin matrix

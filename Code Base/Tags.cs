@@ -4,6 +4,7 @@ using Pixel_Simulations.Data;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Pixel_Simulations
 {
@@ -25,6 +26,9 @@ namespace Pixel_Simulations
         public const string BIOME_FARM_ZONE = "BIOME_FARM_ZONE";
         public const int BIOME_FARM_ZONE_VALUE = 90;
 
+        public const string CHOPPABLE = "CHOPPABLE";
+        public const string MINEABLE = "MINEABLE";
+        public const string DIGGABLE = "DIGGABLE";
         // Fallbacks in case tags.json is temporarily absent or incomplete
         public static readonly Dictionary<string, int> Fallbacks = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
@@ -39,7 +43,10 @@ namespace Pixel_Simulations
             { WATER, 70 },
             { GRASS, 80 },
             { FARMABLE, 90 },
-            { VEGETATION, 100 }
+            { VEGETATION, 100 },
+            { CHOPPABLE, 110 },
+            { MINEABLE, 111 },
+            { DIGGABLE, 112 }
         };
     }
 
@@ -64,6 +71,8 @@ namespace Pixel_Simulations
         [JsonProperty] public string Name { get; set; }
         [JsonProperty] public string Category { get; set; } = "General";
         [JsonProperty] public string Description { get; set; }
+        // NEW: Tags included in template (authored in Tags.html)
+        [JsonProperty] public List<int> Tags { get; set; } = new List<int>();
         [JsonProperty] public Dictionary<string, MapProperty> Properties { get; set; } = new Dictionary<string, MapProperty>();
     }
 
@@ -229,76 +238,36 @@ namespace Pixel_Simulations
                 }
             }
 
-            // 3. FALLBACK: Auto-populate robust default lighting & gameplay templates
-            InjectDefaultTemplates();
-
-            // Save defaults to disk so the user can edit them in the future
-            try
-            {
-                string savePath = Path.Combine(PathHelper.GetWriteDataPath(), "property_templates.json");
-                Directory.CreateDirectory(Path.GetDirectoryName(savePath));
-                File.WriteAllText(savePath, JsonConvert.SerializeObject(PropertyTemplates.Values, Formatting.Indented));
-                System.Diagnostics.Debug.WriteLine($"[TagManager] Generated default property_templates.json at {savePath}");
-            }
-            catch { }
+            //// Save defaults to disk so the user can edit them in the future
+            //try
+            //{
+            //    string savePath = Path.Combine(PathHelper.GetWriteDataPath(), "property_templates.json");
+            //    Directory.CreateDirectory(Path.GetDirectoryName(savePath));
+            //    File.WriteAllText(savePath, JsonConvert.SerializeObject(PropertyTemplates.Values, Formatting.Indented));
+            //    System.Diagnostics.Debug.WriteLine($"[TagManager] Generated default property_templates.json at {savePath}");
+            //}
+            //catch { }
         }
-        private void InjectDefaultTemplates()
+
+        public PropertyTemplate GetTemplate(string id) =>
+         PropertyTemplates.TryGetValue(id, out var tpl) ? tpl : null;
+
+        public TagDefinition GetTag(int id) => Tags.TryGetValue(id, out var t) ? t : null;
+
+        public int GetId(string codeName)
         {
-            void AddTpl(string id, string name, string cat, string desc, Dictionary<string, (PropertyType, string)> props)
-            {
-                var tpl = new PropertyTemplate { ID = id, Name = name, Category = cat, Description = desc };
-                foreach (var p in props)
-                    tpl.Properties[p.Key] = new MapProperty(p.Value.Item1, p.Value.Item2);
-                PropertyTemplates[id] = tpl;
-            }
-
-            AddTpl("light_street_lamp", "Street Lamp", "Lighting", "Elevated pole light", new() {
-        { "HasLight", (PropertyType.Boolean, "True") },
-        { "HeightZ", (PropertyType.Float, "64") },
-        { "Radius", (PropertyType.Float, "160") },
-        { "Intensity", (PropertyType.Float, "1.4") },
-        { "LightColor", (PropertyType.String, "255,220,140") },
-        { "CastShadows", (PropertyType.Boolean, "True") },
-        { "IsFlickering", (PropertyType.Boolean, "False") }
-    });
-
-            AddTpl("light_campfire", "Campfire", "Lighting", "Ground flickering fire", new() {
-        { "HasLight", (PropertyType.Boolean, "True") },
-        { "HeightZ", (PropertyType.Float, "8") },
-        { "Radius", (PropertyType.Float, "120") },
-        { "Intensity", (PropertyType.Float, "1.5") },
-        { "LightColor", (PropertyType.String, "255,130,40") },
-        { "CastShadows", (PropertyType.Boolean, "True") },
-        { "IsFlickering", (PropertyType.Boolean, "True") }
-    });
-
-            AddTpl("light_wall_torch", "Wall Torch", "Lighting", "Mounted flickering torch", new() {
-        { "HasLight", (PropertyType.Boolean, "True") },
-        { "HeightZ", (PropertyType.Float, "32") },
-        { "Radius", (PropertyType.Float, "95") },
-        { "Intensity", (PropertyType.Float, "1.2") },
-        { "LightColor", (PropertyType.String, "255,160,60") },
-        { "CastShadows", (PropertyType.Boolean, "True") },
-        { "IsFlickering", (PropertyType.Boolean, "True") }
-    });
-
-            AddTpl("light_window_glow", "Window Glow", "Lighting", "Interior light spill", new() {
-        { "HasLight", (PropertyType.Boolean, "True") },
-        { "HeightZ", (PropertyType.Float, "24") },
-        { "Radius", (PropertyType.Float, "70") },
-        { "Intensity", (PropertyType.Float, "0.9") },
-        { "LightColor", (PropertyType.String, "255,230,160") },
-        { "CastShadows", (PropertyType.Boolean, "False") },
-        { "IsFlickering", (PropertyType.Boolean, "False") }
-    });
+            if (string.IsNullOrEmpty(codeName)) return -1;
+            if (ByCodeName.TryGetValue(codeName, out int id)) return id;
+            if (ByName.TryGetValue(codeName, out id)) return id;
+            if (SystemTags.Fallbacks.TryGetValue(codeName, out id)) return id;
+            return -1;
         }
+
         private void RegisterTag(TagDefinition tag)
         {
             Tags[tag.ID] = tag;
-            if (!string.IsNullOrWhiteSpace(tag.CodeName))
-                ByCodeName[tag.CodeName] = tag.ID;
-            if (!string.IsNullOrWhiteSpace(tag.Name))
-                ByName[tag.Name] = tag.ID;
+            if (!string.IsNullOrWhiteSpace(tag.CodeName)) ByCodeName[tag.CodeName] = tag.ID;
+            if (!string.IsNullOrWhiteSpace(tag.Name)) ByName[tag.Name] = tag.ID;
         }
 
         private void EnsureSystemFallbacks()
@@ -312,27 +281,13 @@ namespace Pixel_Simulations
                         ID = kvp.Value,
                         Name = kvp.Key,
                         CodeName = kvp.Key,
-                        Description = "Engine Fallback System Tag",
+                        Description = "Engine Fallback Tag",
                         TagColor = Color.Magenta
                     };
                     RegisterTag(fallbackTag);
                 }
             }
         }
-
-        public TagDefinition GetTag(int id) => Tags.TryGetValue(id, out var t) ? t : null;
-
-        public int GetId(string codeName)
-        {
-            if (string.IsNullOrEmpty(codeName)) return -1;
-            if (ByCodeName.TryGetValue(codeName, out int id)) return id;
-            if (ByName.TryGetValue(codeName, out id)) return id;
-            if (SystemTags.Fallbacks.TryGetValue(codeName, out id)) return id;
-            return -1;
-        }
-
-        public PropertyTemplate GetTemplate(string id) => PropertyTemplates.TryGetValue(id, out var tpl) ? tpl : null;
-
         /// <summary>
         /// Applies a loaded property template bundle to a map object without overwriting existing custom keys.
         /// </summary>
@@ -341,35 +296,23 @@ namespace Pixel_Simulations
             var tpl = GetTemplate(templateId);
             if (tpl == null || obj == null) return;
 
+            // 1. Apply Tags authored on this template in Tags.html
+            if (tpl.Tags != null && tpl.Tags.Count > 0)
+            {
+                obj.Tags ??= new HashSet<int>();
+                foreach (var tagId in tpl.Tags)
+                {
+                    obj.Tags.Add(tagId);
+                }
+            }
+
+            // 2. Apply Properties
             foreach (var kvp in tpl.Properties)
             {
                 obj.Properties[kvp.Key] = new MapProperty(kvp.Value.Type, kvp.Value.Value);
             }
-
-            if (tpl.ID.IndexOf("doorway", StringComparison.OrdinalIgnoreCase) >= 0 ||
-        tpl.Properties.ContainsKey("TriggerType") && tpl.Properties["TriggerType"].Value == "Doorway")
-            {
-                obj.AddTag(SystemTags.WARP_INTERIOR);
-            }
-            else if (tpl.ID.IndexOf("light", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                obj.AddTag(SystemTags.LIGHT_SOURCE);
-            }
-            else if (tpl.ID.IndexOf("reflection", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                obj.AddTag(SystemTags.REFLECTION);
-            }
-            // Automatically assign SystemTags based on template category and ID
-            if (tpl.Category.Equals("Lighting", StringComparison.OrdinalIgnoreCase) ||
-                tpl.ID.StartsWith("light_", StringComparison.OrdinalIgnoreCase))
-            {
-                obj.AddTag(SystemTags.LIGHT_SOURCE);
-            }
-            else if (tpl.ID.IndexOf("doorway", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                obj.AddTag(SystemTags.WARP_INTERIOR);
-            }
         }
+
     }
 
     // ==========================================================
@@ -405,5 +348,46 @@ namespace Pixel_Simulations
             int id = TagManager.Instance?.GetId(codeName) ?? -1;
             return id != -1 && entity.ActiveTags.Contains(id);
         }
+    }
+
+
+    public static class EntityPropertyExtensions
+    {
+        public static int GetInt(this GameEntity entity, string key, int fallback = 0)
+        {
+            string val = entity?.GetProperty(key, null);
+            return (val != null && int.TryParse(val, out int res)) ? res : fallback;
+        }
+
+        public static float GetFloat(this GameEntity entity, string key, float fallback = 0f)
+        {
+            string val = entity?.GetProperty(key, null);
+            return (val != null && float.TryParse(val, out float res)) ? res : fallback;
+        }
+
+        /// <summary>
+        /// Validates tool capability using the 'Tool Usage' tags authored in ItemManager.html.
+        /// (e.g. "chopping", "mining", "digging", "tilling", "watering")
+        /// </summary>
+        public static bool HasToolUsage(this ItemDefinition item, string usage)
+        {
+            if (item == null || item.ItemTags == null) return false;
+            return item.ItemTags.Any(t => t.Equals(usage, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Checks tool grade/tier (e.g. "basic", "beginner", "experienced", "pro", "master").
+        /// </summary>
+        public static bool HasToolGrade(this ItemDefinition item, string grade)
+        {
+            if (item == null || item.ItemTags == null) return false;
+            return item.ItemTags.Any(t => t.Equals(grade, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // STRICT TAG CHECKS: No hardcoded 'type == "Tree"' or 'type == "Rock"'.
+        // If an object is not tagged CHOPPABLE, it CANNOT be chopped!
+        public static bool IsChoppable(this GameEntity entity) => entity != null && entity.HasTag(SystemTags.CHOPPABLE);
+        public static bool IsMineable(this GameEntity entity) => entity != null && entity.HasTag(SystemTags.MINEABLE);
+        public static bool IsDiggable(this GameEntity entity) => entity != null && entity.HasTag(SystemTags.DIGGABLE);
     }
 }

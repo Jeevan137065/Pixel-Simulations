@@ -8,34 +8,6 @@ using System.Linq;
 
 namespace Pixel_Simulations
 {
-    public class GameEntity
-    {
-        public MapObject BaseData { get; set; }
-        public ObjectPrefab Prefab { get; set; }
-        public Vector2 Position { get; set; }
-        public bool IsActive { get; set; } = true;
-        public HashSet<int> ActiveTags { get; set; } = new HashSet<int>();
-        public string GetProperty(string key, string fallback = "")
-        {
-            if (BaseData.Properties.TryGetValue(key, out var prop)) return prop.Value;
-            if (Prefab != null && Prefab.Properties.TryGetValue(key, out var pProp)) return pProp.Value;
-            return fallback;
-        }
-    }
-
-    public class CachedRenderRegion
-    {
-        public string ID { get; set; }
-        public RectangleF Bounds { get; set; }
-        public VertexPositionColor[] Vertices { get; set; }
-        public int PrimitiveCount { get; set; }
-        public PrimitiveType PrimitiveType { get; set; }
-        public Color Tint { get; set; }
-        public bool IsNegative { get; set; }
-        public float Blur { get; set; }
-        public float RippleSpeed { get; set; }
-        public float Offset { get; set; }
-    }
 
     public class EntityManager
     {
@@ -43,25 +15,26 @@ namespace Pixel_Simulations
         private readonly Dictionary<string, GameEntity> _entitiesById = new Dictionary<string, GameEntity>();
         private readonly Dictionary<int, List<GameEntity>> _entitiesByTag = new Dictionary<int, List<GameEntity>>();
 
-        public readonly List<RenderableSprite> _simulationSprites = new List<RenderableSprite>();
         public IReadOnlyList<GameEntity> AllEntities => _allEntities;
-        public readonly List<RenderableSprite> _staticSprites = new List<RenderableSprite>();
-        public readonly List<RenderableSprite> _drawList = new List<RenderableSprite>();
-        private bool _isFirstLoad = true;
-        public int builtCount = 0;
-        private const int MAX_SPRITES = 4096;
-        private VertexPositionColorTexture[] _vertices = new VertexPositionColorTexture[MAX_SPRITES * 4];
-        private short[] _indices = new short[MAX_SPRITES * 6];
-        private BasicEffect _basicEffect;
 
-        // Texture Cache for Layer Compositing
+        public readonly List<RenderableSprite> _staticSprites = new List<RenderableSprite>();
+        public readonly List<RenderableSprite> _simulationSprites = new List<RenderableSprite>();
+        public readonly List<RenderableSprite> _drawList = new List<RenderableSprite>();
+        public readonly List<FallingTreeInstance> _fallingTrees = new List<FallingTreeInstance>();
+
         public Dictionary<string, Texture2D> _compositeCache = new Dictionary<string, Texture2D>();
 
+        private const int MAX_SPRITES = 4096;
+        private readonly VertexPositionColorTexture[] _vertices = new VertexPositionColorTexture[MAX_SPRITES * 4];
+        private readonly short[] _indices = new short[MAX_SPRITES * 6];
+        private BasicEffect _basicEffect;
+        private bool _isFirstLoad = true;
+        public int builtCount = 0;
         public void LoadFromMap(Map map, PrefabManager prefabManager, GameState state, GraphicsDevice gd)
         {
             Clear();
-            int objCount = 0;
 
+            // Pre-calculate quad indices (0,1,2, 1,3,2)
             for (int i = 0; i < MAX_SPRITES; i++)
             {
                 _indices[i * 6 + 0] = (short)(i * 4 + 0);
@@ -72,10 +45,14 @@ namespace Pixel_Simulations
                 _indices[i * 6 + 5] = (short)(i * 4 + 2);
             }
 
-            if (_basicEffect == null) _basicEffect = new BasicEffect(gd) { TextureEnabled = true, VertexColorEnabled = true };
+            if (_basicEffect == null)
+            {
+                _basicEffect = new BasicEffect(gd) { TextureEnabled = true, VertexColorEnabled = true };
+            }
 
             if (map == null) return;
 
+            // 1. Load Object Layers
             foreach (var layer in map.Layers)
             {
                 if (layer is ObjectLayer objLayer && layer.Type == LayerType.Object)
@@ -84,7 +61,6 @@ namespace Pixel_Simulations
                     {
                         if (state.ActiveSave.DestroyedBaseIDs.Contains(obj.ID)) continue;
                         RegisterObject(obj, prefabManager);
-                        objCount++;
                     }
                 }
                 else if (layer is ControlLayer ctrlLayer)
@@ -95,22 +71,129 @@ namespace Pixel_Simulations
                 }
             }
 
+            // 2. Load Placed Items
             foreach (var placedItem in state.ActiveSave.PlacedItems)
             {
                 RegisterObject(placedItem, prefabManager);
-                objCount++;
             }
 
-            System.Diagnostics.Debug.WriteLine($"[EntityManager] Loaded {objCount} dynamic objects.");
             RebuildStaticSprites(state);
         }
+        // TREE CHOPPING & HIT PHYSICS
+
+        public void TriggerHitShake(GameEntity entity, float playerWorldX)
+        {
+            float direction = playerWorldX < entity.Position.X ? 1f : -1f;
+            entity.ShakeTimer = 0.35f;
+            entity.ShakeDirection = direction;
+        }
+
+        public void SpawnFallingTree(GameEntity entity, ItemDefinition tool, NewPlayer player, GameState state)
+        {
+            if (entity?.Prefab == null) return;
+
+            // Composite Trunk, Canopy and Overlays (excluding the Base stump which stays planted)
+            var fallingLayers = entity.Prefab.AlternateStates.Keys
+                .Where(k => !k.Equals("Base", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(k => entity.Prefab.AlternateStates[k].ZIndex)
+                .ToList();
+
+            Texture2D fallingTex = GetOrCreateComposite(entity.Prefab, fallingLayers, state);
+
+            float fallDir = (player != null && player.Position.X > entity.Position.X) ? -1f : 1f;
+
+            _fallingTrees.Add(new FallingTreeInstance
+            {
+                Texture = fallingTex,
+                Position = entity.Position,
+                Origin = entity.Prefab.Pivot,
+                Direction = fallDir,
+                Rotation = 0f,
+                Timer = 0f,
+                SourceEntity = entity,
+                Tool = tool,
+                Player = player
+            });
+        }
+
+        public void Update(GameTime gameTime, GameState state)
+        {
+            float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
+
+            // 1. Update Hit Shake Timers
+            for (int i = 0; i < _allEntities.Count; i++)
+            {
+                var entity = _allEntities[i];
+                if (entity.ShakeTimer > 0f)
+                {
+                    entity.ShakeTimer = Math.Max(0f, entity.ShakeTimer - dt);
+                }
+            }
+
+            // 2. Update Physical Falling Trees
+            for (int i = _fallingTrees.Count - 1; i >= 0; i--)
+            {
+                var tree = _fallingTrees[i];
+                tree.Timer += dt;
+                float progress = Math.Clamp(tree.Timer / FallingTreeInstance.DURATION, 0f, 1f);
+
+                // Cubic Gravity Ease-In Curve (Starts slow, accelerates rapidly to ground)
+                float gravityCurve = progress * progress * progress;
+                tree.Rotation = gravityCurve * (MathHelper.PiOver2 * tree.Direction);
+
+                // Ground Impact Slam
+                if (progress >= 1.0f)
+                {
+                    _fallingTrees.RemoveAt(i);
+
+                    // Award loot through LootManager on ground contact
+                    string lootSummary = state.LootManager.AwardLoot(tree.SourceEntity, tree.Tool, "Chop", tree.Player);
+                    state.Debug_LastCommand = $"Tree Fell! {lootSummary}";
+                }
+            }
+
+            // 3. Dynamic Building Cutaway Detection
+            if (state.Player != null)
+            {
+                Vector2 playerFoot = state.Player.Foot;
+
+                foreach (var entity in _allEntities)
+                {
+                    if (!entity.IsActive || entity.Prefab == null) continue;
+
+                    string type = entity.GetProperty("Type", "Prop");
+                    if (type == "Building")
+                    {
+                        float left = entity.Position.X - entity.Prefab.Pivot.X;
+                        float top = entity.Position.Y - entity.Prefab.Pivot.Y;
+                        float width = entity.Prefab.CanvasSize.X;
+                        float height = entity.Prefab.CanvasSize.Y;
+
+                        RectangleF interiorZone = new RectangleF(left + 8f, top + 16f, Math.Max(1f, width - 16f), Math.Max(1f, height - 24f));
+                        bool isPlayerInside = interiorZone.Contains(playerFoot);
+                        bool wasInside = entity.GetProperty("PlayerInside", "False").Equals("True", StringComparison.OrdinalIgnoreCase);
+
+                        if (isPlayerInside != wasInside)
+                        {
+                            entity.BaseData.Properties["PlayerInside"] = new MapProperty(PropertyType.Boolean, isPlayerInside.ToString());
+                            RefreshEntityVisuals(entity.BaseData.ID, state);
+                        }
+                    }
+                }
+            }
+        }
+
+
+
+
+
 
         // --- LAYER LOGIC ---
         private List<string> GetActiveLayersForEntity(GameEntity entity, GameState state)
         {
-            List<string> activeLayers = new List<string>();
+            var activeLayers = new List<string>();
             string type = entity.GetProperty("Type", "Prop");
-            bool isChopped = entity.GetProperty("Chopped", "False") == "True";
+            bool isChopped = entity.GetProperty("Chopped", "False").Equals("True", StringComparison.OrdinalIgnoreCase);
 
             if (type == "Tree")
             {
@@ -120,38 +203,27 @@ namespace Pixel_Simulations
                 {
                     if (entity.Prefab.AlternateStates.ContainsKey("Trunk")) activeLayers.Add("Trunk");
 
-                    // 1. Seasonal Canopy with Single "Canopy" Reskinnable Fallback
-                    string seasonCanopy = "Canopy_" + state.Calendar.CurrentSeason.ToString();
+                    // Seasonal Canopy with Single "Canopy" Fallback
+                    string seasonCanopy = "Canopy_" + state.Calendar.CurrentSeason;
                     if (entity.Prefab.AlternateStates.ContainsKey(seasonCanopy))
-                    {
                         activeLayers.Add(seasonCanopy);
-                    }
                     else if (entity.Prefab.AlternateStates.ContainsKey("Canopy"))
-                    {
-                        activeLayers.Add("Canopy"); // Generic reskinnable canopy
-                    }
+                        activeLayers.Add("Canopy");
                     else if (entity.Prefab.AlternateStates.ContainsKey("Canopy_Summer"))
-                    {
                         activeLayers.Add("Canopy_Summer");
-                    }
 
-                    // 2. Overlays
+                    // Overlays
                     if (state.Calendar.CurrentSeason == Season.Winter && entity.Prefab.AlternateStates.ContainsKey("Overlay_Snow"))
                         activeLayers.Add("Overlay_Snow");
-
                     if (entity.Prefab.AlternateStates.ContainsKey("Overlay_Moss") && entity.GetProperty("HasMoss", "True") == "True")
                         activeLayers.Add("Overlay_Moss");
-
                     if (entity.Prefab.AlternateStates.ContainsKey("Overlay_Fruits") && entity.GetProperty("HasFruit", "False") == "True")
                         activeLayers.Add("Overlay_Fruits");
-
-                    if (entity.Prefab.AlternateStates.ContainsKey("Overlay_Flowers") && entity.GetProperty("HasFlowers", "False") == "True")
-                        activeLayers.Add("Overlay_Flowers");
                 }
             }
             else if (type == "Building")
             {
-                bool playerInside = entity.GetProperty("PlayerInside", "False") == "True";
+                bool playerInside = entity.GetProperty("PlayerInside", "False").Equals("True", StringComparison.OrdinalIgnoreCase);
 
                 if (!playerInside)
                 {
@@ -165,7 +237,7 @@ namespace Pixel_Simulations
                     if (entity.Prefab.AlternateStates.ContainsKey("InteriorFG")) activeLayers.Add("InteriorFG");
                 }
             }
-            else // Standard Props
+            else
             {
                 foreach (var kvp in entity.Prefab.AlternateStates)
                 {
@@ -178,19 +250,6 @@ namespace Pixel_Simulations
         }
 
         // --- COMPOSITOR & PALETTE SWAPPER ---
-        private Color HexToColor(string hex)
-        {
-            if (string.IsNullOrEmpty(hex)) return Color.Transparent;
-            if (hex.StartsWith("#")) hex = hex.Substring(1);
-            if (hex.Length != 6) return Color.Transparent;
-
-            // Try/Catch just in case the HTML tool generated a weird string
-            try
-            {
-                return new Color(Convert.ToByte(hex.Substring(0, 2), 16), Convert.ToByte(hex.Substring(2, 2), 16), Convert.ToByte(hex.Substring(4, 2), 16));
-            }
-            catch { return Color.Transparent; }
-        }
         private Color ParseHex(string hex)
         {
             if (string.IsNullOrEmpty(hex)) return Color.White;
@@ -202,93 +261,46 @@ namespace Pixel_Simulations
             byte b = Convert.ToByte(hex.Substring(4, 2), 16);
             return new Color((int)r, (int)g, (int)b, 255);
         }
+
         private Texture2D ApplyPaletteSwap(Texture2D source, Rectangle srcRect, Dictionary<string, string> paletteMap, GraphicsDevice gd)
         {
             if (paletteMap == null || paletteMap.Count == 0) return source;
 
             Color[] data = new Color[srcRect.Width * srcRect.Height];
-            // Fix: Pull from the specific source rectangle, not the whole atlas
             source.GetData(0, srcRect, data, 0, data.Length);
 
             var fastMap = new Dictionary<Color, Color>();
             foreach (var kvp in paletteMap)
             {
-                Color original = ParseHex(kvp.Key);
-                Color replacement = ParseHex(kvp.Value);
-                //System.Diagnostics.Debug.WriteLine($"[Compositor] Read colors as {kvp.Key} -> {kvp.Value}");
-
-                // Strip Alpha to guarantee strict RGB matching
-                fastMap[new Color((int)original.R, (int)original.G, (int)original.B, (int)255)] = new Color((int)replacement.R, (int)replacement.G, (int)replacement.B, (int)255);
+                Color orig = ParseHex(kvp.Key);
+                Color repl = ParseHex(kvp.Value);
+                fastMap[new Color((int)orig.R, orig.G, orig.B, 255)] = new Color((int)repl.R, repl.G, repl.B, 255);
             }
 
-            int swappedPixels = 0;
-            int skippedpixels = 0;
             for (int i = 0; i < data.Length; i++)
             {
-                if (data[i].A < 10)
-                {
-                    skippedpixels++;
-                    continue; 
-                } // Skip fully transparent pixels
+                if (data[i].A < 10) continue;
 
-                // Un-premultiply the alpha so we can compare the raw RGB values accurately!
-                float alphaFactor = 1f;//255f / data[i].A;
-                byte r = (byte)MathHelper.Clamp(data[i].R * alphaFactor, 0, 255);
-                byte g = (byte)MathHelper.Clamp(data[i].G * alphaFactor, 0, 255);
-                byte b = (byte)MathHelper.Clamp(data[i].B * alphaFactor, 0, 255);
-
-                Color rawRGB = new Color((int)r, (int)g, (int)b, (int)255);
+                Color rawRGB = new Color((int)data[i].R, (int)data[i].G, (int)data[i].B, 255);
 
                 if (fastMap.TryGetValue(rawRGB, out Color newColor))
                 {
-                    // Re-apply the original alpha to the new color
                     data[i] = new Color(newColor.R, newColor.G, newColor.B, data[i].A);
-                    swappedPixels++;
-                }
-                else
-                {
-                    // FALLBACK: Find the closest color (Fixes MonoGame compression artifacts)
-                    Color bestMatch = rawRGB;
-                    int minDiff = int.MaxValue;
-
-                    foreach (var mapKvp in fastMap)
-                    {
-                        int dr = rawRGB.R - mapKvp.Key.R;
-                        int dg = rawRGB.G - mapKvp.Key.G;
-                        int db = rawRGB.B - mapKvp.Key.B;
-                        int diff = (dr * dr) + (dg * dg) + (db * db);
-
-                        if (diff < minDiff)
-                        {
-                            minDiff = diff;
-                            bestMatch = mapKvp.Value;
-                        }
-                    }
-
-                    // If it's a reasonably close match (Allows for slight compression variation)
-                    if (minDiff < 500)
-                    {
-                        Color OldData = data[i];
-                        data[i] = new Color(bestMatch.R, bestMatch.G, bestMatch.B, data[i].A);
-                        //System.Diagnostics.Debug.WriteLine($"[Compositor] Swapping colors from {OldData} to{data[i]}");
-                        swappedPixels++;
-                    }
                 }
             }
-
-            System.Diagnostics.Debug.WriteLine($"[Compositor] Successfully palette swapped {swappedPixels} pixels. Skipped Pixels {skippedpixels}");
 
             Texture2D newTex = new Texture2D(gd, srcRect.Width, srcRect.Height);
             newTex.SetData(data);
             return newTex;
         }
 
-        private Texture2D GetOrCreateComposite(ObjectPrefab prefab, List<string> activeStates, GameState state)
+        public Texture2D GetOrCreateComposite(ObjectPrefab prefab, List<string> activeStates, GameState state)
         {
             string cacheKey = prefab.ID + "_" + string.Join("_", activeStates);
-            if (_compositeCache.TryGetValue(cacheKey, out var existingTex)) return existingTex;
+            if (_compositeCache.TryGetValue(cacheKey, out var existingTex) && existingTex != null && !existingTex.IsDisposed)
+                return existingTex;
 
-            var gd = state._gd;
+            var gd = state?._gd ?? _basicEffect.GraphicsDevice;
             var oldTargets = gd.GetRenderTargets();
 
             int width = Math.Max(16, prefab.CanvasSize.X);
@@ -299,7 +311,7 @@ namespace Pixel_Simulations
             gd.SetRenderTarget(rt);
             gd.Clear(Color.Transparent);
 
-            List<Texture2D> tempTextures = new List<Texture2D>();
+            var tempTextures = new List<Texture2D>();
 
             using (var sb = new SpriteBatch(gd))
             {
@@ -309,22 +321,13 @@ namespace Pixel_Simulations
                 {
                     if (prefab.AlternateStates.TryGetValue(stateKey, out var layerData))
                     {
-                        if (!layerData.Visible) continue; // Respect layer visibility
+                        if (!layerData.Visible) continue;
 
-                        if (string.Equals(layerData.AtlasName, "Base", StringComparison.OrdinalIgnoreCase) &&
-                            layerData.SourceRect == new Rectangle(0, 0, 16, 16) &&
-                            layerData.Offset == Point.Zero)
-                        {
-                            continue;
-                        }
-
-                        var layerTex = state.Assets.GetAtlas(layerData.AtlasName);
+                        var layerTex = state?.Assets.GetAtlas(layerData.AtlasName);
                         if (layerTex != null)
                         {
-                            // Apply per-layer local pivot displacement
                             Vector2 drawPos = layerData.Offset.ToVector2() - layerData.Pivot.ToVector2();
 
-                            // Resolve active variant palette map
                             Dictionary<string, string> activePalette = layerData.PaletteMap;
                             if (layerData.Variants != null && !string.IsNullOrEmpty(layerData.ActiveVariant) &&
                                 layerData.Variants.TryGetValue(layerData.ActiveVariant, out var vData) && vData.PaletteMap != null)
@@ -348,12 +351,14 @@ namespace Pixel_Simulations
                 sb.End();
             }
 
-            foreach (var tempTex in tempTextures) tempTex.Dispose();
-
+            foreach (var temp in tempTextures) temp.Dispose();
             gd.SetRenderTargets(oldTargets);
+
             _compositeCache[cacheKey] = rt;
             return rt;
         }
+
+        // STATIC SPRITE BUILDER & SORTING
         public void RebuildStaticSprites(GameState state)
         {
             _staticSprites.Clear();
@@ -369,7 +374,7 @@ namespace Pixel_Simulations
                     Texture2D finalTexture = GetOrCreateComposite(entity.Prefab, activeLayers, state);
 
                     string type = entity.GetProperty("Type", "Prop");
-                    bool isChopped = entity.GetProperty("Chopped", "False") == "True";
+                    bool isChopped = entity.GetProperty("Chopped", "False").Equals("True", StringComparison.OrdinalIgnoreCase);
 
                     bool hasSway = activeLayers.Any(l => entity.Prefab.AlternateStates.ContainsKey(l) && entity.Prefab.AlternateStates[l].Sway);
 
@@ -385,15 +390,16 @@ namespace Pixel_Simulations
                     if (type == "Tree") atlasName = "Trees";
                     else if (entity.Prefab.AlternateStates.Count > 0)
                     {
-                        var firstLayer = entity.Prefab.AlternateStates.Values.FirstOrDefault();
-                        if (firstLayer != null && !string.IsNullOrEmpty(firstLayer.AtlasName))
-                            atlasName = System.IO.Path.GetFileNameWithoutExtension(firstLayer.AtlasName);
+                        var first = entity.Prefab.AlternateStates.Values.FirstOrDefault();
+                        if (first != null && !string.IsNullOrEmpty(first.AtlasName))
+                            atlasName = System.IO.Path.GetFileNameWithoutExtension(first.AtlasName);
                     }
 
                     float feetY = entity.Position.Y + (finalTexture.Height - entity.Prefab.Pivot.Y) * prop.Scale.Y;
 
                     _staticSprites.Add(new RenderableSprite
                     {
+                        Entity = entity,
                         AtlasName = atlasName,
                         Texture = finalTexture,
                         Position = entity.Position,
@@ -404,15 +410,12 @@ namespace Pixel_Simulations
                         BaseWorldY = feetY,
                         DrawDepth = DepthUtil.Calculate(feetY),
                         ParallaxMask = Math.Min(pMask, 1.0f),
-
-                        // Multi-strip physics configuration
                         HasWindSway = hasSway,
                         StripHeight = entity.Prefab.GetStripHeight(),
                         Stiffness = entity.Prefab.GetStiffness(),
                         WaveLength = entity.Prefab.GetWaveLength(),
                         FlutterStr = entity.Prefab.GetFlutterStr()
                     });
-                    builtCount++;
                 }
                 else if (entity.BaseData is PlacedItemObject placedItem)
                 {
@@ -425,10 +428,11 @@ namespace Pixel_Simulations
                             int stageIdx = Math.Min(placedItem.CurrentStageIndex, physDef.Stages.Count - 1);
                             var stage = physDef.Stages[stageIdx];
                             Rectangle srcRect = new Rectangle(stage.SpriteX * 16, stage.SpriteY * 16, physDef.CellWidth * 16, physDef.CellHeight * 16);
-                            Vector2 pivot = new Vector2(srcRect.Width / 2f, srcRect.Height);
+                            Vector2 pivot = new Vector2((physDef.CellWidth * 16) / 2f, physDef.CellHeight * 16);
 
                             _simulationSprites.Add(new RenderableSprite
                             {
+                                Entity = entity,
                                 AtlasName = physDef.AtlasName,
                                 Texture = tex,
                                 Position = entity.Position,
@@ -441,12 +445,12 @@ namespace Pixel_Simulations
                                 ParallaxMask = 0f,
                                 HasWindSway = false
                             });
-                            builtCount++;
                         }
                     }
                 }
             }
-            // 2. GENERATE SPRITES FOR ACTIVE WORLD PLANTS & WILD FORAGES
+
+            // Plants & Crops
             foreach (var plant in state.ActiveSave.ActivePlants)
             {
                 var def = state.plantManager.GetPlant(plant.PlantID);
@@ -456,25 +460,9 @@ namespace Pixel_Simulations
                 var tex = state.Assets.GetAtlas(def.AtlasName);
                 if (tex == null) continue;
 
-                int spriteX = stage.SpriteX;
-                int spriteY = stage.SpriteY;
-
-                // Pick visual form deterministically based on plant position hash
-                if (stage.Variants != null && stage.Variants.Count > 0)
-                {
-                    int hash = Math.Abs(((int)plant.Position.X * 73856093) ^ ((int)plant.Position.Y * 19349663));
-                    int variantIndex = hash % (stage.Variants.Count + 1);
-
-                    if (variantIndex > 0)
-                    {
-                        spriteX = stage.Variants[variantIndex - 1].SpriteX;
-                        spriteY = stage.Variants[variantIndex - 1].SpriteY;
-                    }
-                }
-
                 int w = def.CellWidth * 16;
                 int h = def.CellHeight * 16;
-                Rectangle srcRect = new Rectangle(spriteX * 16, spriteY * 16, w, h);
+                Rectangle srcRect = new Rectangle(stage.SpriteX * 16, stage.SpriteY * 16, w, h);
                 Vector2 pivot = new Vector2(w / 2f, h);
 
                 _staticSprites.Add(new RenderableSprite
@@ -490,101 +478,18 @@ namespace Pixel_Simulations
                     DrawDepth = DepthUtil.Calculate(plant.Position.Y),
                     ParallaxMask = 0f
                 });
-                builtCount++;
             }
 
-            System.Diagnostics.Debug.WriteLine($"[EntityManager] Total renderable static sprites built: {_staticSprites.Count}");
             _isFirstLoad = true;
-        }
-
-        public void RefreshEntityVisuals(string entityId, GameState state)
-        {
-            var entity = GetById(entityId);
-            if (entity == null || entity.Prefab == null) return;
-
-            for (int i = 0; i < _staticSprites.Count; i++)
-            {
-                if (_staticSprites[i].Position == entity.Position)
-                {
-                    var sprite = _staticSprites[i];
-                    List<string> activeLayers = GetActiveLayersForEntity(entity, state);
-                    sprite.Texture = GetOrCreateComposite(entity.Prefab, activeLayers, state);
-                    sprite.SourceRect = new Rectangle(0, 0, sprite.Texture.Width, sprite.Texture.Height);
-
-                    bool hasSway = activeLayers.Any(l => entity.Prefab.AlternateStates[l].Sway);
-                    sprite.ParallaxMask = hasSway ? 1.0f : 0f;
-
-                    _staticSprites[i] = sprite;
-                    break;
-                }
-            }
-            _isFirstLoad = true;
-        }
-
-        public void AddDynamicEntity(MapObject obj, GameState state)
-        {
-            RegisterObject(obj, state.PrefabManager);
-            RebuildStaticSprites(state);
-        }
-
-        private void RegisterObject(MapObject obj, PrefabManager prefabManager)
-        {
-            var entity = new GameEntity
-            {
-                BaseData = obj,
-                Position = obj.Position,
-                Prefab = (obj is PropObject prop) ? prefabManager.GetPrefab(prop.PrefabID) : null
-            };
-            entity.ActiveTags = obj.Tags;
-            if (entity.Prefab != null) entity.ActiveTags.UnionWith(entity.Prefab.Tags);
-            _allEntities.Add(entity);
-            _entitiesById[obj.ID] = entity;
-
-            foreach (var tag in entity.ActiveTags)
-            {
-                if (!_entitiesByTag.ContainsKey(tag)) _entitiesByTag[tag] = new List<GameEntity>();
-                _entitiesByTag[tag].Add(entity);
-            }
         }
 
         public void UpdateRenderList(GameState state)
         {
-            // Real-time dynamic interior/cutaway trigger detection
-            if (state.Player != null)
-            {
-                Vector2 playerFoot = state.Player.Foot;
-
-                foreach (var entity in _allEntities)
-                {
-                    if (!entity.IsActive || entity.Prefab == null) continue;
-
-                    string type = entity.GetProperty("Type", "Prop");
-                    if (type == "Building")
-                    {
-                        float left = entity.Position.X - entity.Prefab.Pivot.X;
-                        float top = entity.Position.Y - entity.Prefab.Pivot.Y;
-                        float width = entity.Prefab.CanvasSize.X;
-                        float height = entity.Prefab.CanvasSize.Y;
-
-                        // Threshold area inside building (above the entrance threshold)
-                        RectangleF interiorZone = new RectangleF(left + 8f, top + 16f, Math.Max(1f, width - 16f), Math.Max(1f, height - 24f));
-
-                        bool isPlayerInside = interiorZone.Contains(playerFoot);
-                        bool wasInside = entity.GetProperty("PlayerInside", "False") == "True";
-
-                        if (isPlayerInside != wasInside)
-                        {
-                            entity.BaseData.Properties["PlayerInside"] = new MapProperty(PropertyType.Boolean, isPlayerInside.ToString());
-                            RefreshEntityVisuals(entity.BaseData.ID, state);
-                        }
-                    }
-                }
-            }
-
             _drawList.Clear();
             _drawList.AddRange(_staticSprites);
             _drawList.AddRange(_simulationSprites);
 
+            // Add Player with submergence water cropping
             if (state.Player != null)
             {
                 var P = state.Player;
@@ -615,6 +520,7 @@ namespace Pixel_Simulations
                 });
             }
 
+            // Recalculate foot depth
             for (int i = 0; i < _drawList.Count; i++)
             {
                 var sprite = _drawList[i];
@@ -627,36 +533,149 @@ namespace Pixel_Simulations
             SpriteSorter.Sort(_drawList, !_isFirstLoad);
             _isFirstLoad = false;
         }
-        public void RemoveEntity(string id)
+
+
+        // DEDICATED ALBEDO PASS WITH SHAKE & FALLING TIMBER
+
+        public void DrawAlbedoPass(GraphicsDevice gd, Camera camera, bool enableParallax, float parallaxStrength, List<RenderableSprite> renderList, WeatherSimulator weather = null, GameTime gameTime = null)
         {
-            if (_entitiesById.TryGetValue(id, out var entity))
+            if (renderList.Count == 0 && _fallingTrees.Count == 0) return;
+            SetupRenderState(gd, camera);
+
+            float totalSec = gameTime != null ? (float)gameTime.TotalGameTime.TotalSeconds : 0f;
+            WindWaveSample wind = weather != null
+                ? weather.SampleWindWave(totalSec, 12.0f)
+                : new WindWaveSample { Direction = new Vector2(1, 0), Velocity = 2.5f, GustAmplitude = 6f, TimeStepped = totalSec };
+
+            int spriteCount = 0;
+            Texture2D currentTexture = null;
+
+            // 1. Draw Sprites with Multi-Strip Sway and Decaying Hit Shake
+            foreach (var sprite in renderList)
             {
-                _allEntities.Remove(entity);
-                _entitiesById.Remove(id);
-                foreach (var list in _entitiesByTag.Values) list.Remove(entity);
+                // Calculate elastic hit shake
+                float shakeOffset = 0f;
+                if (sprite.Entity != null && sprite.Entity.ShakeTimer > 0f)
+                {
+                    shakeOffset = MathF.Sin(sprite.Entity.ShakeTimer * 45f) * (sprite.Entity.ShakeTimer * 10f) * sprite.Entity.ShakeDirection;
+                }
+
+                if (sprite.HasWindSway && sprite.Rotation == 0f)
+                {
+                    int stripH = Math.Max(1, sprite.StripHeight);
+                    int totalH = sprite.SourceRect.Height;
+                    float pivotY = sprite.Origin.Y * sprite.Scale.Y;
+
+                    for (int y = 0; y < totalH; y += stripH)
+                    {
+                        if (spriteCount >= MAX_SPRITES || (currentTexture != null && currentTexture != sprite.Texture))
+                        {
+                            FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
+                            spriteCount = 0;
+                        }
+                        currentTexture = sprite.Texture;
+
+                        int currentStripH = Math.Min(stripH, totalH - y);
+                        float localY = y * sprite.Scale.Y;
+
+                        // Canopy flex ratio
+                        float flex = (localY < pivotY) ? MathF.Pow((pivotY - localY) / Math.Max(1f, pivotY), 1.6f) : 0f;
+
+                        // Calculate displacement combining wind wave and axe strike wobble
+                        float horizontalShift = CalculateStripDisplacement(
+                            sprite.Position, localY, pivotY,
+                            sprite.Stiffness, sprite.WaveLength, sprite.FlutterStr, wind) + (shakeOffset * flex);
+
+                        float left = -sprite.Origin.X * sprite.Scale.X + horizontalShift;
+                        float right = (sprite.SourceRect.Width - sprite.Origin.X) * sprite.Scale.X + horizontalShift;
+                        float top = -sprite.Origin.Y * sprite.Scale.Y + localY;
+                        float bottom = top + (currentStripH * sprite.Scale.Y);
+
+                        Vector2 tl = new Vector2(sprite.Position.X + left, sprite.Position.Y + top);
+                        Vector2 tr = new Vector2(sprite.Position.X + right, sprite.Position.Y + top);
+                        Vector2 bl = new Vector2(sprite.Position.X + left, sprite.Position.Y + bottom);
+                        Vector2 br = new Vector2(sprite.Position.X + right, sprite.Position.Y + bottom);
+
+                        float texW = 1f / currentTexture.Width;
+                        float texH = 1f / currentTexture.Height;
+                        float u0 = (sprite.SourceRect.X * texW) + (0.1f * texW);
+                        float u1 = ((sprite.SourceRect.Right) * texW) - (0.1f * texW);
+                        float v0 = ((sprite.SourceRect.Y + y) * texH) + (0.1f * texH);
+                        float v1 = ((sprite.SourceRect.Y + y + currentStripH) * texH) - (0.1f * texH);
+
+                        int vIdx = spriteCount * 4;
+                        _vertices[vIdx + 0] = new VertexPositionColorTexture(new Vector3(tl, 0), Color.White, new Vector2(u0, v0));
+                        _vertices[vIdx + 1] = new VertexPositionColorTexture(new Vector3(tr, 0), Color.White, new Vector2(u1, v0));
+                        _vertices[vIdx + 2] = new VertexPositionColorTexture(new Vector3(bl, 0), Color.White, new Vector2(u0, v1));
+                        _vertices[vIdx + 3] = new VertexPositionColorTexture(new Vector3(br, 0), Color.White, new Vector2(u1, v1));
+                        spriteCount++;
+                    }
+                }
+                else
+                {
+                    if (spriteCount >= MAX_SPRITES || (currentTexture != null && currentTexture != sprite.Texture))
+                    {
+                        FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
+                        spriteCount = 0;
+                    }
+                    currentTexture = sprite.Texture;
+
+                    CalculateSpriteGeometry(sprite, camera, enableParallax, parallaxStrength, out Vector2 tl, out Vector2 tr, out Vector2 bl, out Vector2 br);
+
+                    if (shakeOffset != 0f)
+                    {
+                        var sVec = new Vector2(shakeOffset, 0);
+                        tl += sVec; tr += sVec; bl += sVec; br += sVec;
+                    }
+
+                    float texW = 1f / currentTexture.Width; float texH = 1f / currentTexture.Height;
+                    float u0 = (sprite.SourceRect.X * texW) + (0.1f * texW); float v0 = (sprite.SourceRect.Y * texH) + (0.1f * texH);
+                    float u1 = ((sprite.SourceRect.Right) * texW) - (0.1f * texW); float v1 = ((sprite.SourceRect.Bottom) * texH) - (0.1f * texH);
+
+                    int vIdx = spriteCount * 4;
+                    _vertices[vIdx + 0] = new VertexPositionColorTexture(new Vector3(tl, 0), Color.White, new Vector2(u0, v0));
+                    _vertices[vIdx + 1] = new VertexPositionColorTexture(new Vector3(tr, 0), Color.White, new Vector2(u1, v0));
+                    _vertices[vIdx + 2] = new VertexPositionColorTexture(new Vector3(bl, 0), Color.White, new Vector2(u0, v1));
+                    _vertices[vIdx + 3] = new VertexPositionColorTexture(new Vector3(br, 0), Color.White, new Vector2(u1, v1));
+                    spriteCount++;
+                }
             }
+
+            // 2. Draw Falling Tree Canopies (90-Degree Gravity Arc)
+            foreach (var falling in _fallingTrees)
+            {
+                if (spriteCount >= MAX_SPRITES || (currentTexture != null && currentTexture != falling.Texture))
+                {
+                    FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
+                    spriteCount = 0;
+                }
+                currentTexture = falling.Texture;
+
+                CalculateSpriteGeometry(
+                    new RenderableSprite
+                    {
+                        Position = falling.Position,
+                        Origin = falling.Origin,
+                        Rotation = falling.Rotation,
+                        Scale = Vector2.One,
+                        SourceRect = new Rectangle(0, 0, falling.Texture.Width, falling.Texture.Height)
+                    },
+                    camera, false, 0f,
+                    out Vector2 ftl, out Vector2 ftr, out Vector2 fbl, out Vector2 fbr
+                );
+
+                int vIdx = spriteCount * 4;
+                _vertices[vIdx + 0] = new VertexPositionColorTexture(new Vector3(ftl, 0), Color.White, new Vector2(0, 0));
+                _vertices[vIdx + 1] = new VertexPositionColorTexture(new Vector3(ftr, 0), Color.White, new Vector2(1, 0));
+                _vertices[vIdx + 2] = new VertexPositionColorTexture(new Vector3(fbl, 0), Color.White, new Vector2(0, 1));
+                _vertices[vIdx + 3] = new VertexPositionColorTexture(new Vector3(fbr, 0), Color.White, new Vector2(1, 1));
+                spriteCount++;
+            }
+
+            if (spriteCount > 0) FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
         }
 
-        public GameEntity GetById(string id) => _entitiesById.TryGetValue(id, out var e) ? e : null;
-        public GameEntity GetEntity(string id) => _entitiesById.TryGetValue(id, out var e) ? e : null;
-        public IReadOnlyList<GameEntity> GetByTag(int tag) => _entitiesByTag.TryGetValue(tag, out var list) ? list : new List<GameEntity>();
-
-        // NEW: Type-safe CodeName tag query
-        public IReadOnlyList<GameEntity> GetByTag(string codeName)
-        {
-            int id = TagManager.Instance?.GetId(codeName) ?? -1;
-            if (id != -1 && _entitiesByTag.TryGetValue(id, out var list))
-            {
-                return list;
-            }
-            return new List<GameEntity>();
-        }
-        public void Clear()
-        {
-            _allEntities.Clear();
-            _entitiesById.Clear();
-            _entitiesByTag.Clear();
-        }
+        // UTILITIES & GEOMETRY
 
         private void SetupRenderState(GraphicsDevice gd, Camera camera)
         {
@@ -665,7 +684,6 @@ namespace Pixel_Simulations
             gd.RasterizerState = RasterizerState.CullNone;
             gd.SamplerStates[0] = SamplerState.PointClamp;
 
-            // Direct 1-pass WVP projection: World -> Viewport (A x B) -> Clip Space
             _basicEffect.World = Matrix.Identity;
             _basicEffect.View = Matrix.Identity;
             _basicEffect.Projection = camera.SimWVP;
@@ -698,6 +716,131 @@ namespace Pixel_Simulations
             }
         }
 
+        private void FlushBatch(GraphicsDevice gd, Effect effect, Texture2D texture, int spriteCount)
+        {
+            if (spriteCount == 0 || texture == null) return;
+            if (effect is BasicEffect basic) basic.Texture = texture;
+
+            foreach (var pass in effect.CurrentTechnique.Passes)
+            {
+                pass.Apply();
+                gd.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _vertices, 0, spriteCount * 4, _indices, 0, spriteCount * 2);
+            }
+        }
+
+        public static float CalculateStripDisplacement(Vector2 worldPos, float localY, float pivotY, float stiffness, float waveLength, float flutterStr, WindWaveSample wind)
+        {
+            if (localY >= pivotY) return 0f;
+
+            float normHeight = (pivotY - localY) / Math.Max(1f, pivotY);
+            float flex = MathF.Pow(normHeight, 1.6f) * (1.0f - stiffness * 0.75f);
+
+            float spatialCoord = Vector2.Dot(worldPos, wind.Direction);
+            float wavePhase = ((spatialCoord + (localY * 0.35f)) / Math.Max(waveLength, 1.0f)) - (wind.TimeStepped * wind.Velocity);
+
+            float objHash = Hash(worldPos.X, worldPos.Y);
+            float phaseJitter = (objHash - 0.5f) * 1.5f;
+
+            float gust = MathF.Sin(wavePhase + phaseJitter) * wind.GustAmplitude;
+            float microFlutter = MathF.Sin(wind.TimeStepped * 7.5f + (localY * 0.15f) + (objHash * 6.283f)) * flutterStr * 4.0f;
+
+            return MathF.Round((gust + microFlutter) * flex);
+        }
+
+        private static float Hash(float x, float y)
+        {
+            float n = MathF.Sin(x * 12.9898f + y * 78.233f) * 43758.5453f;
+            return n - MathF.Floor(n);
+        }
+
+        public void RefreshEntityVisuals(string entityId, GameState state)
+        {
+            var entity = GetById(entityId);
+            if (entity?.Prefab == null) return;
+
+            for (int i = 0; i < _staticSprites.Count; i++)
+            {
+                if (_staticSprites[i].Position == entity.Position)
+                {
+                    var sprite = _staticSprites[i];
+                    List<string> activeLayers = GetActiveLayersForEntity(entity, state);
+                    sprite.Texture = GetOrCreateComposite(entity.Prefab, activeLayers, state);
+                    sprite.SourceRect = new Rectangle(0, 0, sprite.Texture.Width, sprite.Texture.Height);
+
+                    bool hasSway = activeLayers.Any(l => entity.Prefab.AlternateStates.ContainsKey(l) && entity.Prefab.AlternateStates[l].Sway);
+                    sprite.ParallaxMask = hasSway ? 1.0f : 0f;
+
+                    _staticSprites[i] = sprite;
+                    break;
+                }
+            }
+            _isFirstLoad = true;
+        }
+
+        private void RegisterObject(MapObject obj, PrefabManager prefabManager)
+        {
+            var entity = new GameEntity
+            {
+                BaseData = obj,
+                Position = obj.Position,
+                Prefab = (obj is PropObject prop) ? prefabManager.GetPrefab(prop.PrefabID) : null
+            };
+            entity.ActiveTags = obj.Tags ?? new HashSet<int>();
+            if (entity.Prefab != null) entity.ActiveTags.UnionWith(entity.Prefab.Tags);
+            _allEntities.Add(entity);
+            _entitiesById[obj.ID] = entity;
+
+            foreach (var tag in entity.ActiveTags)
+            {
+                if (!_entitiesByTag.ContainsKey(tag)) _entitiesByTag[tag] = new List<GameEntity>();
+                _entitiesByTag[tag].Add(entity);
+            }
+        }
+
+        public void RemoveEntity(string id)
+        {
+            if (_entitiesById.TryGetValue(id, out var entity))
+            {
+                _allEntities.Remove(entity);
+                _entitiesById.Remove(id);
+                foreach (var list in _entitiesByTag.Values) list.Remove(entity);
+            }
+        }
+
+        public void AddDynamicEntity(MapObject obj, GameState state)
+        {
+            RegisterObject(obj, state.PrefabManager);
+            RebuildStaticSprites(state);
+        }
+
+        public GameEntity GetById(string id) => _entitiesById.TryGetValue(id, out var e) ? e : null;
+        public IReadOnlyList<GameEntity> GetByTag(int tag) => _entitiesByTag.TryGetValue(tag, out var list) ? list : new List<GameEntity>();
+
+        public void Clear()
+        {
+            _allEntities.Clear();
+            _entitiesById.Clear();
+            _entitiesByTag.Clear();
+            _fallingTrees.Clear();
+        }
+    
+
+
+
+
+        public GameEntity GetEntity(string id) => _entitiesById.TryGetValue(id, out var e) ? e : null;
+      
+        // NEW: Type-safe CodeName tag query
+        public IReadOnlyList<GameEntity> GetByTag(string codeName)
+        {
+            int id = TagManager.Instance?.GetId(codeName) ?? -1;
+            if (id != -1 && _entitiesByTag.TryGetValue(id, out var list))
+            {
+                return list;
+            }
+            return new List<GameEntity>();
+        }
+        
         public void DrawDebugOverlays(SpriteBatch sb, GameState state)
         {
             float lineThickness = 1f / state.GameCamera.Zoom;
@@ -746,98 +889,6 @@ namespace Pixel_Simulations
             }
         }
 
-        // ==========================================
-        // DEDICATED ALBEDO PASS
-        // ==========================================
-        public void DrawAlbedoPass(GraphicsDevice gd, Camera camera, bool enableParallax, float parallaxStrength, List<RenderableSprite> renderList, WeatherSimulator weather = null, GameTime gameTime = null)
-        {
-            if (renderList.Count == 0) return;
-            SetupRenderState(gd, camera);
-
-            float totalSec = gameTime != null ? (float)gameTime.TotalGameTime.TotalSeconds : 0f;
-            WindWaveSample wind = weather != null
-                ? weather.SampleWindWave(totalSec, 12.0f)
-                : new WindWaveSample { Direction = new Vector2(1, 0), Velocity = 2.5f, GustAmplitude = 6f, TimeStepped = totalSec };
-
-            int spriteCount = 0;
-            Texture2D currentTexture = null;
-
-            foreach (var sprite in renderList)
-            {
-                if (sprite.HasWindSway && sprite.Rotation == 0f)
-                {
-                    int stripH = Math.Max(1, sprite.StripHeight);
-                    int totalH = sprite.SourceRect.Height;
-                    float pivotY = sprite.Origin.Y * sprite.Scale.Y;
-
-                    for (int y = 0; y < totalH; y += stripH)
-                    {
-                        if (spriteCount >= MAX_SPRITES || (currentTexture != null && currentTexture != sprite.Texture))
-                        {
-                            FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
-                            spriteCount = 0;
-                        }
-                        currentTexture = sprite.Texture;
-
-                        int currentStripH = Math.Min(stripH, totalH - y);
-                        float localY = y * sprite.Scale.Y;
-
-                        // Calculate displacement with map-wide propagation and decorrelation
-                        float horizontalShift = CalculateStripDisplacement(
-                            sprite.Position, localY, pivotY,
-                            sprite.Stiffness, sprite.WaveLength, sprite.FlutterStr, wind);
-
-                        // Strip quad corner positions
-                        float left = -sprite.Origin.X * sprite.Scale.X + horizontalShift;
-                        float right = (sprite.SourceRect.Width - sprite.Origin.X) * sprite.Scale.X + horizontalShift;
-                        float top = -sprite.Origin.Y * sprite.Scale.Y + localY;
-                        float bottom = top + (currentStripH * sprite.Scale.Y);
-
-                        Vector2 tl = new Vector2(sprite.Position.X + left, sprite.Position.Y + top);
-                        Vector2 tr = new Vector2(sprite.Position.X + right, sprite.Position.Y + top);
-                        Vector2 bl = new Vector2(sprite.Position.X + left, sprite.Position.Y + bottom);
-                        Vector2 br = new Vector2(sprite.Position.X + right, sprite.Position.Y + bottom);
-
-                        float texW = 1f / currentTexture.Width;
-                        float texH = 1f / currentTexture.Height;
-                        float u0 = (sprite.SourceRect.X * texW) + (0.1f * texW);
-                        float u1 = ((sprite.SourceRect.Right) * texW) - (0.1f * texW);
-                        float v0 = ((sprite.SourceRect.Y + y) * texH) + (0.1f * texH);
-                        float v1 = ((sprite.SourceRect.Y + y + currentStripH) * texH) - (0.1f * texH);
-
-                        int vIdx = spriteCount * 4;
-                        _vertices[vIdx + 0] = new VertexPositionColorTexture(new Vector3(tl, 0), Color.White, new Vector2(u0, v0));
-                        _vertices[vIdx + 1] = new VertexPositionColorTexture(new Vector3(tr, 0), Color.White, new Vector2(u1, v0));
-                        _vertices[vIdx + 2] = new VertexPositionColorTexture(new Vector3(bl, 0), Color.White, new Vector2(u0, v1));
-                        _vertices[vIdx + 3] = new VertexPositionColorTexture(new Vector3(br, 0), Color.White, new Vector2(u1, v1));
-                        spriteCount++;
-                    }
-                }
-                else
-                {
-                    if (spriteCount >= MAX_SPRITES || (currentTexture != null && currentTexture != sprite.Texture))
-                    {
-                        FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
-                        spriteCount = 0;
-                    }
-                    currentTexture = sprite.Texture;
-
-                    CalculateSpriteGeometry(sprite, camera, enableParallax, parallaxStrength, out Vector2 tl, out Vector2 tr, out Vector2 bl, out Vector2 br);
-
-                    float texW = 1f / currentTexture.Width; float texH = 1f / currentTexture.Height;
-                    float u0 = (sprite.SourceRect.X * texW) + (0.1f * texW); float v0 = (sprite.SourceRect.Y * texH) + (0.1f * texH);
-                    float u1 = ((sprite.SourceRect.Right) * texW) - (0.1f * texW); float v1 = ((sprite.SourceRect.Bottom) * texH) - (0.1f * texH);
-
-                    int vIdx = spriteCount * 4;
-                    _vertices[vIdx + 0] = new VertexPositionColorTexture(new Vector3(tl, 0), Color.White, new Vector2(u0, v0));
-                    _vertices[vIdx + 1] = new VertexPositionColorTexture(new Vector3(tr, 0), Color.White, new Vector2(u1, v0));
-                    _vertices[vIdx + 2] = new VertexPositionColorTexture(new Vector3(bl, 0), Color.White, new Vector2(u0, v1));
-                    _vertices[vIdx + 3] = new VertexPositionColorTexture(new Vector3(br, 0), Color.White, new Vector2(u1, v1));
-                    spriteCount++;
-                }
-            }
-            if (spriteCount > 0) FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
-        }
         // ==========================================
         // DEDICATED NORMAL PASS
         // ==========================================
@@ -939,60 +990,6 @@ namespace Pixel_Simulations
 
             if (spriteCount > 0) FlushBatch(gd, _basicEffect, currentTexture, spriteCount);
         }
-        private void FlushBatch(GraphicsDevice gd, Effect effect, Texture2D texture, int spriteCount)
-        {
-            if (spriteCount == 0 || texture == null) return;
-
-            if (effect is BasicEffect basic) basic.Texture = texture;
-            else effect.Parameters["SpriteTexture"]?.SetValue(texture);
-
-            foreach (var pass in effect.CurrentTechnique.Passes)
-            {
-                pass.Apply();
-                gd.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _vertices, 0, spriteCount * 4, _indices, 0, spriteCount * 2);
-            }
-        }
-
-        public static float CalculateStripDisplacement(
-           Vector2 worldPos,
-           float localY,
-           float pivotY,
-           float stiffness,
-           float waveLength,
-           float flutterStr,
-           WindWaveSample wind)
-        {
-            // Slices at or below the ground contact pivot remain anchored (0 displacement)
-            if (localY >= pivotY) return 0f;
-
-            float normHeight = (pivotY - localY) / Math.Max(1f, pivotY);
-            float flex = MathF.Pow(normHeight, 1.6f) * (1.0f - stiffness * 0.75f);
-
-            // 1. MAP-WIDE WAVE PROPAGATION:
-            // Project the object's world position along the wind direction vector.
-            // As the wind wave washes across the map, trees upwind bend before trees downwind.
-            float spatialCoord = Vector2.Dot(worldPos, wind.Direction);
-
-            // 2. Wave phase calculation
-            float wavePhase = ((spatialCoord + (localY * 0.35f)) / Math.Max(waveLength, 1.0f)) - (wind.TimeStepped * wind.Velocity);
-
-            // 3. PER-OBJECT DESYNCHRONIZATION (Jitter Hash):
-            // Prevents adjacent trees from oscillating in mechanical synchrony.
-            float objHash = Hash(worldPos.X, worldPos.Y);
-            float phaseJitter = (objHash - 0.5f) * 1.5f;
-
-            // 4. Harmonic components: Gust wave + High-frequency leaf tremor
-            float gust = MathF.Sin(wavePhase + phaseJitter) * wind.GustAmplitude;
-            float microFlutter = MathF.Sin(wind.TimeStepped * 7.5f + (localY * 0.15f) + (objHash * 6.283f)) * flutterStr * 4.0f;
-
-            // Discrete integer pixel grid snapping for rock-solid pixel art
-            return MathF.Round((gust + microFlutter) * flex);
-        }
-
-        private static float Hash(float x, float y)
-        {
-            float n = MathF.Sin(x * 12.9898f + y * 78.233f) * 43758.5453f;
-            return n - MathF.Floor(n);
-        }
+     
     }
 }

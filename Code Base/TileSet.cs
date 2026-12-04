@@ -176,9 +176,6 @@ namespace Pixel_Simulations.Data
         [JsonProperty("tileId")] public int TileID { get; set; }
         [JsonProperty("rotation")] public int Rotation { get; set; } = 0; // 0=0°, 1=90°, 2=180°, 3=270°
 
-        /// <summary>
-        /// Converts the N x N pin matrix into a deterministic string signature (e.g. "000111111").
-        /// </summary>
         public string GetSignature()
         {
             if (Pins == null || Pins.Length == 0) return string.Empty;
@@ -202,12 +199,14 @@ namespace Pixel_Simulations.Data
     {
         [JsonProperty("name")] public string Name { get; set; } = "New_Ruleset";
         [JsonProperty("targetAtlas")] public string TargetAtlas { get; set; } = "Farm";
+
+        // Multi-Ruleset Extensions:
+        [JsonProperty("targetLayer")] public string TargetLayer { get; set; } = "Flooring"; // e.g. "Flooring", "Fences", "Paths"
+        [JsonProperty("category")] public string Category { get; set; } = "Flooring";       // "Flooring", "Fence", "Natural", "Path"
         [JsonProperty("pieces")] public List<AutoTilePieceData> Pieces { get; set; } = new List<AutoTilePieceData>();
 
-        // Fast O(1) runtime lookup: Signature String -> Piece Data
-        [JsonIgnore]
-        private Dictionary<string, AutoTilePieceData> _lookup;
-
+        [JsonIgnore] private Dictionary<string, AutoTilePieceData> _lookup;
+        
         public void BuildLookup()
         {
             _lookup = new Dictionary<string, AutoTilePieceData>(StringComparer.Ordinal);
@@ -230,28 +229,17 @@ namespace Pixel_Simulations.Data
         public AutoTilePieceData GetFallbackPiece() => Pieces.FirstOrDefault();
     }
 
-    // =========================================================================
-    // 2. THE MANAGER (Handles Loading, Saving & Atlas Lookups)
-    // =========================================================================
-
     public class AutoTileManager
     {
-        // Indexed by Ruleset Name
         public Dictionary<string, AutoTileRuleset> Rulesets { get; private set; }
             = new Dictionary<string, AutoTileRuleset>(StringComparer.OrdinalIgnoreCase);
 
-        // Indexed by Atlas Name for rapid gameplay tool queries
         private readonly Dictionary<string, AutoTileRuleset> _atlasToRuleset
             = new Dictionary<string, AutoTileRuleset>(StringComparer.OrdinalIgnoreCase);
 
         public HashSet<string> RequiredAtlases { get; private set; }
             = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        /// <summary>
-        /// Loads one or more rulesets. Handles:
-        /// 1. A single ruleset JSON object
-        /// 2. An array of ruleset JSON objects
-        /// 3. A directory containing multiple *.json rulesets
-        /// </summary>
+
         public void Load(string path)
         {
             Rulesets.Clear();
@@ -260,22 +248,16 @@ namespace Pixel_Simulations.Data
 
             if (string.IsNullOrWhiteSpace(path)) return;
 
-            // 1. If path is a Directory, load every .json file inside it
             if (Directory.Exists(path))
             {
                 foreach (var file in Directory.GetFiles(path, "*.json"))
-                {
                     ParseJsonFile(file);
-                }
-                System.Diagnostics.Debug.WriteLine($"[AutoTileManager] Loaded {Rulesets.Count} rulesets from directory: {path}");
                 return;
             }
 
-            // 2. If path is a specific file (e.g. autotiles.json)
             if (File.Exists(path))
             {
                 ParseJsonFile(path);
-                System.Diagnostics.Debug.WriteLine($"[AutoTileManager] Loaded {Rulesets.Count} rulesets from file: {path}");
                 return;
             }
 
@@ -290,24 +272,17 @@ namespace Pixel_Simulations.Data
                 if (string.IsNullOrWhiteSpace(json)) return;
 
                 var token = JToken.Parse(json);
-
-                // Case A: Array of Rulesets [ { ... }, { ... } ]
                 if (token is JArray)
                 {
                     var list = JsonConvert.DeserializeObject<List<AutoTileRuleset>>(json);
                     if (list != null)
-                    {
                         foreach (var ruleset in list) RegisterRuleset(ruleset);
-                    }
                 }
-                // Case B: Single Ruleset Object { "name": "...", "pieces": [...] }
                 else if (token is JObject)
                 {
                     var single = JsonConvert.DeserializeObject<AutoTileRuleset>(json);
                     if (single != null && !string.IsNullOrEmpty(single.Name))
-                    {
                         RegisterRuleset(single);
-                    }
                 }
             }
             catch (Exception ex)
@@ -326,12 +301,10 @@ namespace Pixel_Simulations.Data
             if (!string.IsNullOrWhiteSpace(ruleset.TargetAtlas))
             {
                 _atlasToRuleset[ruleset.TargetAtlas] = ruleset;
+                RequiredAtlases.Add(ruleset.TargetAtlas);
             }
         }
-        /// <summary>
-        /// Reads all atlases referenced by autotile rulesets, loads them into AssetLibrary,
-        /// and slices them into TilesetManager so they are immediately renderable.
-        /// </summary>
+
         public void InitializeAtlases(GraphicsDevice graphicsDevice, AssetLibrary assets, TilesetManager tilesetManager)
         {
             foreach (var atlasName in RequiredAtlases)
@@ -342,93 +315,58 @@ namespace Pixel_Simulations.Data
                 if (tex != null && !tilesetManager._tileSets.ContainsKey(atlasName))
                 {
                     tilesetManager.RegisterTileSet(new TileSet(atlasName, tex, 16, graphicsDevice));
-                    System.Diagnostics.Debug.WriteLine($"[AutoTileManager] Loaded and registered tileset atlas: '{atlasName}' ({tex.Width}x{tex.Height})");
+                    System.Diagnostics.Debug.WriteLine($"[AutoTileManager] Loaded and registered tileset atlas: '{atlasName}'");
                 }
             }
         }
 
-        /// <summary>
-        /// Retrieves a ruleset by its Target Atlas (e.g. "Farm" or "WoodFloor") or by its Name.
-        /// </summary>
-        public AutoTileRuleset GetRuleset(string nameOrAtlas)
-        {
-            if (string.IsNullOrWhiteSpace(nameOrAtlas)) return null;
-
-            if (_atlasToRuleset.TryGetValue(nameOrAtlas, out var byAtlas)) return byAtlas;
-            if (Rulesets.TryGetValue(nameOrAtlas, out var byName)) return byName;
-
-            return null;
-        }
-
-        // Backwards compatibility alias for older engine calls
-        public AutoTileRuleset GetRuleForAtlas(string atlasName) => GetRuleset(atlasName);
-
-        public void Save(string path)
-        {
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                string json = JsonConvert.SerializeObject(Rulesets.Values.ToList(), Formatting.Indented);
-                File.WriteAllText(path, json);
-                System.Diagnostics.Debug.WriteLine($"[AutoTileManager] Saved {Rulesets.Count} rulesets to {path}");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[AutoTileManager] Failed to save rulesets: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Convenience helper to refresh auto-tiling across an updated cell and its 8 neighbors.
-        /// </summary>
-        public void RefreshTileArea(TileLayer layer, Point centerCell, string targetAtlas)
-        {
-            var ruleset = GetRuleset(targetAtlas);
-            if (ruleset != null && layer != null)
-            {
-                AutoTilePinSolver.RefreshNeighbors(layer, centerCell, ruleset);
-            }
-        }
-
-        /// <summary>
-        /// Resolves the matching ruleset for a given item by checking tags, item name, and target atlas.
-        /// </summary>
         public AutoTileRuleset ResolveRulesetForItem(ItemDefinition item)
         {
             if (item == null) return null;
 
-            // 1. Check item tags for explicit ruleset or atlas definitions (e.g., "autotile:WoodFloor", "atlas:Farm")
+            // 1. Explicit tags: "ruleset:Fence_Wood" or "autotile:Wood_Floor"
             foreach (var tag in item.ItemTags)
             {
+                if (tag.StartsWith("ruleset:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var r = GetRuleset(tag.Substring(8));
+                    if (r != null) return r;
+                }
                 if (tag.StartsWith("autotile:", StringComparison.OrdinalIgnoreCase))
                 {
                     var r = GetRuleset(tag.Substring(9));
                     if (r != null) return r;
                 }
-                if (tag.StartsWith("atlas:", StringComparison.OrdinalIgnoreCase))
-                {
-                    var r = GetRuleset(tag.Substring(6));
-                    if (r != null) return r;
-                }
 
-                // Check if the tag itself matches a ruleset or target atlas name
                 var directMatch = GetRuleset(tag);
                 if (directMatch != null) return directMatch;
             }
 
-            // 2. Check by item name (e.g. "Wood_Flooring" or "Farm")
+            // 2. Item Name Match
             var byName = GetRuleset(item.Name) ?? GetRuleset(item.Name.Replace(" ", "_"));
             if (byName != null) return byName;
 
-            // 3. Fallback: match by Farm or first available ruleset
+            // 3. Fallback: First ruleset or Farm
             if (Rulesets.TryGetValue("Farm", out var farmRuleset)) return farmRuleset;
             return Rulesets.Values.FirstOrDefault();
         }
-    }
 
-    // =========================================================================
-    // 3. RUNTIME PIN SOLVER (Zero-Allocation Neighborhood Evaluation)
-    // =========================================================================
+        public AutoTileRuleset GetRuleset(string nameOrAtlas)
+        {
+            if (string.IsNullOrWhiteSpace(nameOrAtlas)) return null;
+            if (Rulesets.TryGetValue(nameOrAtlas, out var byName)) return byName;
+            if (_atlasToRuleset.TryGetValue(nameOrAtlas, out var byAtlas)) return byAtlas;
+            return null;
+        }
+
+        public void RefreshTileArea(TileLayer layer, Point centerCell, AutoTileRuleset ruleset)
+        {
+            if (ruleset != null && layer != null)
+            {
+                AutoTilePinSolver.RefreshNeighbors(layer, centerCell, ruleset);
+            }
+        }
+    }
 
     public static class AutoTilePinSolver
     {
@@ -443,6 +381,7 @@ namespace Pixel_Simulations.Data
                     Point cell = new Point(centerCell.X + dx, centerCell.Y + dy);
                     var existing = layer.GetTileAt(cell);
 
+                    // On this designated layer, solve any tile matching this ruleset's atlas
                     if (existing == null || !string.Equals(existing.TilesetName, ruleset.TargetAtlas, StringComparison.OrdinalIgnoreCase))
                         continue;
 
@@ -487,12 +426,9 @@ namespace Pixel_Simulations.Data
 
             int idx = 0;
             for (int r = 0; r < 3; r++)
-            {
                 for (int c = 0; c < 3; c++)
-                {
                     matrix[r, c] = signature[idx++] == '1' ? 1 : 0;
-                }
-            }
+
             return matrix;
         }
 

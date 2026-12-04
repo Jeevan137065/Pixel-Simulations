@@ -14,23 +14,27 @@ namespace Pixel_Simulations
         private readonly EntityManager _entityManager;
         private EventBus _bus;
         private readonly InteractionEngine _interactionEngine;
+        private readonly GameCommandHandler _commandHandler; // NEW
 
         public GameController(GameState state, EntityManager entityManager, EventBus bus)
         {
             _state = state;
             _entityManager = entityManager;
             _bus = bus;
+            _commandHandler = new GameCommandHandler(state, entityManager, bus); // NEW
             _interactionEngine = new InteractionEngine(state, entityManager,bus);
 
             // SUBSCRIBER: Listen for the New Day!
             _bus.Subscribe<DayAdvancedCommand>(OnNewDay);
-            bus.Subscribe<PlaceTileCommand>(OnPlaceTile);
-            bus.Subscribe<EraseTileCommand>(OnEraseTile);
+            _bus.Subscribe<PlaceTileCommand>(cmd => cmd.Execute());
+            _bus.Subscribe<EraseTileCommand>(cmd => cmd.Execute());
+
         }
 
         public void Update(GameTime gameTime)
         {
             _state.Update(gameTime);
+            _entityManager.Update(gameTime, _state);
             HandleDebugHotkeys();
             HandleInteractions();
             UpdateEntities(gameTime);
@@ -38,7 +42,6 @@ namespace Pixel_Simulations
             _interactionEngine.UpdateDebugState();
         }
 
-        // Inside GameController.cs
         private void TryInteract(bool isRightClick, Vector2 lookPos)
         {
             RectangleF interactBox = _state.Player.GetInteractionBox();
@@ -48,136 +51,93 @@ namespace Pixel_Simulations
             ItemDefinition heldItem = (heldStack != null && heldStack.Count > 0) ? _state.ItemManager.GetItem(heldStack.ItemID) : null;
 
             // ==========================================
-            // 1. RIGHT CLICK: PLACEMENT & FLOORING
+            // 1. RIGHT CLICK: PLACEMENT & AUTOTILING
             // ==========================================
-            if (isRightClick)
+            if (!isRightClick)
             {
-                if (heldStack != null && heldStack.Count > 0 && heldItem != null)
+                // 1. Plant Harvest Check
+                var hitPlant = _interactionEngine.FindPlantAt(lookPos) ?? _interactionEngine.FindPlantAtCell(targetGridCell);
+                if (hitPlant != null)
                 {
-                    // A. FLOORING / PATH PLACEMENT
-                    if (heldItem.ItemTags.Contains("flooring") || heldItem.ItemTags.Contains("path"))
+                    var def = _state.plantManager.GetPlant(hitPlant.PlantID);
+                    var stage = (def != null && hitPlant.CurrentStageIndex < def.Stages.Count) ? def.Stages[hitPlant.CurrentStageIndex] : null;
+
+                    if (stage != null && (stage.IsHarvestable || stage.IsMature || (stage.Drops != null && stage.Drops.Count > 0)))
                     {
-                        var floorLayer = _state.CurrentMap.Layers.OfType<TileLayer>().FirstOrDefault(l => l.Name == "Flooring");
-                        if (floorLayer == null)
-                        {
-                            floorLayer = new TileLayer("Flooring");
+                        _bus.Publish(new HarvestPlantGameCommand { Plant = hitPlant, Player = _state.Player });
+                        return;
+                    }
+                }
 
-                            // In the Count-1 down to 0 loop, smaller indices draw LATER (on top).
-                            // Find Ground layer index and insert Flooring at or before it so Flooring renders on top of Ground.
-                            int groundIdx = _state.CurrentMap.Layers.FindIndex(l => l.Name.Equals("Ground", StringComparison.OrdinalIgnoreCase));
-                            int insertIdx = groundIdx >= 0 ? groundIdx : 0;
-                            _state.CurrentMap.Layers.Insert(insertIdx, floorLayer);
+                // 2. Target Object Check (Only objects with specific interaction tags)
+                GameEntity targetEntity = _entityManager.AllEntities.FirstOrDefault(e =>
+                {
+                    if (e.Prefab != null)
+                    {
+                        RectangleF bounds = new RectangleF(
+                            e.Position.X - e.Prefab.Pivot.X,
+                            e.Position.Y - e.Prefab.Pivot.Y,
+                            e.Prefab.CanvasSize.X,
+                            e.Prefab.CanvasSize.Y
+                        );
+                        return bounds.Contains(lookPos) || bounds.Intersects(interactBox);
+                    }
+                    return false;
+                });
+
+                if (targetEntity != null)
+                {
+                    // STRICT TAG CHECK: Only choppable if tagged CHOPPABLE in Tags.html
+                    if (targetEntity.IsChoppable())
+                    {
+                        if (heldItem.HasToolUsage("chopping"))
+                        {
+                            _bus.Publish(new ChopObjectGameCommand { TargetEntity = targetEntity, ToolItem = heldItem, Player = _state.Player });
+                            return;
                         }
-
-                        var ruleset = _state.autoTileManager.ResolveRulesetForItem(heldItem);
-                        string targetAtlas = ruleset != null ? ruleset.TargetAtlas : "Farm";
-
-                        // Safety fallback: ensure targetAtlas is registered with TilesetManager
-                        if (!_state.TilesetManager._tileSets.ContainsKey(targetAtlas))
+                        else
                         {
-                            _state.Assets.LoadAtlas(targetAtlas, AtlasType.Tile);
-                            var tex = _state.Assets.GetAtlas(targetAtlas);
-                            if (tex != null)
-                            {
-                                _state.TilesetManager.RegisterTileSet(new TileSet(targetAtlas, tex, 16, _state._gd));
-                            }
-                        }
-
-                        var existingTile = floorLayer.GetTileAt(targetGridCell);
-
-                        if (existingTile == null || !string.Equals(existingTile.TilesetName, targetAtlas, StringComparison.OrdinalIgnoreCase))
-                        {
-                            floorLayer.PlaceTile(targetGridCell, new TileInfo(targetAtlas, 0, 0));
-                            _state.autoTileManager.RefreshTileArea(floorLayer, targetGridCell, targetAtlas);
-
-                            heldStack.Count--;
-                            if (heldStack.Count <= 0) _state.Player.Inventory.Slots[_state.Player.Inventory.SelectedSlot] = null;
+                            _state.Debug_LastCommand = $"{targetEntity.BaseData.Name} requires a tool with 'chopping' usage (Axe)!";
                             return;
                         }
                     }
 
-                    // B. PHYSICAL ITEM / CROP / PROP PLACEMENT
-                    var physDef = _state.ItemManager.GetPhysicalDef(heldStack.ItemID);
-                    if (physDef != null && physDef.IsPlaceable && physDef.Stages.Count >= 1) // FIX 1: >= 1 instead of > 1
+                    // STRICT TAG CHECK: Only mineable if tagged MINEABLE in Tags.html
+                    if (targetEntity.IsMineable())
                     {
-                        Vector2 snapPos = GridHelper.GetPlacementPosition(lookPos, physDef.PrecisionPlacement);
-                        Vector2 pivot = new Vector2((physDef.CellWidth * 16) / 2f, physDef.CellHeight * 16);
-                        RectangleF placementBounds = new RectangleF(snapPos.X - pivot.X, snapPos.Y - pivot.Y, physDef.CellWidth * 16, physDef.CellHeight * 16);
-
-                        // FIX 2: Only block if an existing item intersects THIS exact placement footprint
-                        bool isOccupied = _entityManager.AllEntities.Any(e => {
-                            if (e.BaseData is PlacedItemObject placed)
-                            {
-                                var otherDef = _state.ItemManager.GetPhysicalDef(placed.ItemID);
-                                if (otherDef != null)
-                                {
-                                    Vector2 oPivot = new Vector2((otherDef.CellWidth * 16) / 2f, otherDef.CellHeight * 16);
-                                    RectangleF oBounds = new RectangleF(e.Position.X - oPivot.X, e.Position.Y - oPivot.Y, otherDef.CellWidth * 16, otherDef.CellHeight * 16);
-                                    return placementBounds.Intersects(oBounds);
-                                }
-                            }
-                            return false;
-                        });
-
-                        if (!isOccupied)
+                        if (heldItem.HasToolUsage("mining"))
                         {
-                            // Crop validation (Requires tilled soil)
-                            if (physDef.Type == PlacementType.Crop)
-                            {
-                                var tilledLayer = _state.CurrentMap.Layers.OfType<TileLayer>().FirstOrDefault(l => l.Name == "Tilled_Dirt");
-                                var soilTile = tilledLayer?.GetTileAt(targetGridCell);
+                            _bus.Publish(new MineObjectGameCommand { TargetEntity = targetEntity, ToolItem = heldItem, Player = _state.Player });
+                            return;
+                        }
+                        else
+                        {
+                            _state.Debug_LastCommand = $"{targetEntity.BaseData.Name} requires a tool with 'mining' usage (Pickaxe)!";
+                            return;
+                        }
+                    }
 
-                                if (soilTile == null || (soilTile.TileID != 2 && soilTile.TileID != 3))
-                                {
-                                    System.Diagnostics.Debug.WriteLine("[Farming] Cannot plant crop: Soil is not tilled.");
-                                    return;
-                                }
-                            }
-
-                            PlaceNewItem(heldStack.ItemID, snapPos, physDef);
-                            heldStack.Count--;
-                            if (heldStack.Count <= 0) _state.Player.Inventory.Slots[_state.Player.Inventory.SelectedSlot] = null;
+                    // STRICT TAG CHECK: Only diggable if tagged DIGGABLE in Tags.html
+                    if (targetEntity.IsDiggable())
+                    {
+                        if (heldItem.HasToolUsage("digging"))
+                        {
+                            _bus.Publish(new DigObjectGameCommand { TargetEntity = targetEntity, ToolItem = heldItem, Player = _state.Player });
                             return;
                         }
                     }
                 }
-                return; // Consumed right-click
+
+                // 3. Fallback: Soil Tools (Tilling & Watering)
+                var payload = new InteractionPayload
+                {
+                    ActionType = "Use",
+                    Medium = heldItem,
+                    TargetCell = targetGridCell
+                };
+                _interactionEngine.SendPayload(null, payload);
             }
-
-            // ==========================================
-            // 2. LEFT CLICK: TOOL & HARVEST INTERACTION
-            // ==========================================
-            GameEntity targetEntity = _entityManager.AllEntities.FirstOrDefault(e => {
-                if (e.Prefab != null)
-                {
-                    RectangleF bounds = new RectangleF(e.Position.X - e.Prefab.Pivot.X, e.Position.Y - e.Prefab.Pivot.Y, e.Prefab.CanvasSize.X, e.Prefab.CanvasSize.Y);
-                    return bounds.Intersects(interactBox);
-                }
-                if (e.BaseData is PlacedItemObject placed)
-                {
-                    var pDef = _state.ItemManager.GetPhysicalDef(placed.ItemID);
-                    if (pDef != null)
-                    {
-                        Vector2 pivot = new Vector2((pDef.CellWidth * 16) / 2f, pDef.CellHeight * 16);
-                        RectangleF pBounds = new RectangleF(e.Position.X - pivot.X, e.Position.Y - pivot.Y, pDef.CellWidth * 16, pDef.CellHeight * 16);
-                        return pBounds.Intersects(interactBox);
-                    }
-                }
-                return false;
-            });
-
-            TileLayer groundLayer = _state.CurrentMap.Layers.OfType<TileLayer>().FirstOrDefault(l => l.Name == "Ground");
-            TileInfo targetTile = groundLayer?.GetTileAt(targetGridCell);
-
-            var payload = new InteractionPayload
-            {
-                ActionType = "Use",
-                Medium = heldItem,
-                TargetCell = targetGridCell,
-                TargetTile = targetTile
-            };
-
-            _interactionEngine.SendPayload(targetEntity, payload);
+           
         }
 
         private void HandleDebugHotkeys()
@@ -436,49 +396,7 @@ namespace Pixel_Simulations
             _state.ActiveSave.PlacedItems.Add(placedObj);
             _entityManager.AddDynamicEntity(placedObj, _state);
         }
-        private void SimulateMachines(GameTime gameTime)
-        {
-            float inGameHoursPassed = (float)gameTime.ElapsedGameTime.TotalSeconds * _state.TimeSystem.TimeScale;
-            bool visualsNeedsRefresh = false;
-
-            foreach (var placed in _state.ActiveSave.PlacedItems)
-            {
-                var physDef = _state.ItemManager.GetPhysicalDef(placed.ItemID);
-                if (physDef != null && physDef.Type == PlacementType.Machine)
-                {
-                    // If not in the final stage (Finished state)
-                    if (placed.CurrentStageIndex < physDef.Stages.Count - 1)
-                    {
-                        var stage = physDef.Stages[placed.CurrentStageIndex];
-
-                        // Int1 = Processing Time (In-Game Hours)
-                        if (stage.ThresholdInt1 > 0)
-                        {
-                            placed.ProcessingTimer += inGameHoursPassed;
-
-                            if (placed.ProcessingTimer >= stage.ThresholdInt1)
-                            {
-                                placed.ProcessingTimer = 0f;
-                                placed.CurrentStageIndex++;
-                                visualsNeedsRefresh = true;
-                                _entityManager.RefreshEntityVisuals(placed.ID,_state);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        private void OnPlaceTile(PlaceTileCommand cmd)
-        {
-            // PlaceTileCommand is an IUndoableCommand, so we call Execute() to actually do the work.
-            // (In the editor, the HistoryController calls Execute. Here in the game, we do it directly).
-            cmd.Execute();
-        }
-
-        private void OnEraseTile(EraseTileCommand cmd)
-        {
-            cmd.Execute();
-        }
+    
         private void OnNewDay(DayAdvancedCommand cmd)
         {
             string curSeason = _state.Calendar.CurrentSeason.ToString().ToLower();
@@ -519,14 +437,9 @@ namespace Pixel_Simulations
                 if (canGrow && stage.DaysToGrow > 0)
                 {
                     plant.DaysInStage += cmd.DaysPassed;
-
-                    if (plant.DaysInStage >= stage.DaysToGrow)
+                    if (plant.DaysInStage >= stage.DaysToGrow && stage.NextStageIndex >= 0)
                     {
-                        if (stage.NextStageIndex >= 0 && stage.NextStageIndex < def.Stages.Count)
-                        {
-                            plant.CurrentStageIndex = stage.NextStageIndex;
-                            plant.DaysInStage = 0;
-                        }
+                        _bus.Publish(new GrowPlantGameCommand { Plant = plant, NextStageIndex = stage.NextStageIndex });
                     }
                 }
             }
@@ -572,4 +485,6 @@ namespace Pixel_Simulations
         }
 
     }
+
+  
 }

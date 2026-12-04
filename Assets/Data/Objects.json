@@ -461,17 +461,45 @@
     "ID": "Object_521",
     "CanvasSize": {
       "X": 80,
-      "Y": 256
+      "Y": 320
     },
     "Pivot": {
       "X": 40,
-      "Y": 272
+      "Y": 320
     },
-    "Tags": [],
+    "Tags": [
+      110,
+      2,
+      100
+    ],
     "Properties": {
       "Type": {
         "Type": 0,
         "Value": "Tree"
+      },
+      "Chopped": {
+        "Type": 3,
+        "Value": "False"
+      },
+      "MaxHealth": {
+        "Type": 1,
+        "Value": "5"
+      },
+      "TrunkWidth": {
+        "Type": 1,
+        "Value": "24"
+      },
+      "TrunkHeight": {
+        "Type": 1,
+        "Value": "44"
+      },
+      "LootTable": {
+        "Type": 0,
+        "Value": "loot_tree_oak"
+      },
+      "StumpLootTable": {
+        "Type": 0,
+        "Value": "loot_stump_hardwood"
       }
     },
     "AlternateStates": {
@@ -485,7 +513,7 @@
         },
         "Offset": {
           "X": 16,
-          "Y": 0
+          "Y": 36
         },
         "ZIndex": 3,
         "Sway": false,
@@ -509,8 +537,8 @@
           "Height": 272
         },
         "Offset": {
-          "X": 0,
-          "Y": 0
+          "X": -4,
+          "Y": 36
         },
         "ZIndex": 5,
         "Sway": true,
@@ -534,8 +562,8 @@
           "Height": 272
         },
         "Offset": {
-          "X": 0,
-          "Y": -8
+          "X": -4,
+          "Y": 36
         },
         "ZIndex": 10,
         "Sway": true,
@@ -549,6 +577,33 @@
           "X": 0,
           "Y": 0
         }
+      },
+      "Base": {
+        "AtlasName": "Trees_b",
+        "SourceRect": {
+          "X": 16,
+          "Y": 400,
+          "Width": 48,
+          "Height": 48
+        },
+        "Offset": {
+          "X": 16,
+          "Y": 270
+        },
+        "Pivot": {
+          "X": 0,
+          "Y": 0
+        },
+        "ZIndex": 0,
+        "Sway": false,
+        "Visible": true,
+        "ActiveVariant": "Default",
+        "Variants": {
+          "Default": {
+            "PaletteMap": null
+          }
+        },
+        "PaletteMap": null
       }
     }
   },

@@ -1,97 +1,121 @@
 [
   {
     "ID": 1,
-    "CodeName": "DEBUG",
     "Name": "Debug",
+    "CodeName": "DEBUG",
     "Category": "Custom",
     "TagColor": "255,0,255,255",
     "Description": "if we don't find a tag, we apply this fall back tag, and report that shape to debug console so dev can see that..."
   },
   {
     "ID": 2,
-    "CodeName": "SOLID",
     "Name": "Hard Collision",
+    "CodeName": "SOLID",
     "Category": "Physics",
     "TagColor": "255,0,0,255",
     "Description": "Hard Defined Boundaries to Stop anything beyond..."
   },
   {
     "ID": 3,
-    "CodeName": "NAV",
     "Name": "Soft Collision",
+    "CodeName": "NAV",
     "Category": "Physics",
     "TagColor": "255,112,112,255",
     "Description": "Normal Collision that are used to Block Player Hitbox for normal things like walls, fences, etc..."
   },
   {
     "ID": 20,
-    "CodeName": "SPAWN",
     "Name": "Spawn",
+    "CodeName": "SPAWN",
     "Category": "Spawners",
     "TagColor": "255,153,122,255",
     "Description": "Tag a pointer to make it act as spawn point."
   },
   {
     "ID": 50,
-    "CodeName": "LIGHT_SOURCE",
     "Name": "Light Source",
+    "CodeName": "LIGHT_SOURCE",
     "Category": "Lighting",
     "TagColor": "235,255,150,255",
     "Description": "Used to Tag shapes that acts as light sources"
   },
   {
     "ID": 51,
-    "CodeName": "LIGHT_FALLOFF",
     "Name": "Light Falloff",
+    "CodeName": "LIGHT_FALLOFF",
     "Category": "Lighting",
     "TagColor": "138,194,255,255",
     "Description": "For Shapes that Act as Where Light from light source hit"
   },
   {
     "ID": 71,
-    "CodeName": "CUSTOM_TAG_52",
     "Name": "Ocean",
+    "CodeName": "CUSTOM_TAG_52",
     "Category": "Custom",
     "TagColor": "26,83,255,255",
     "Description": ""
   },
   {
     "ID": 72,
-    "CodeName": "CUSTOM_TAG_72",
     "Name": "Beach Water",
+    "CodeName": "CUSTOM_TAG_72",
     "Category": "Custom",
     "TagColor": "0,157,255,255",
     "Description": ""
   },
   {
     "ID": 80,
-    "CodeName": "GRASS",
     "Name": "Grass",
+    "CodeName": "GRASS",
     "Category": "Custom",
     "TagColor": "81,255,122,255",
     "Description": "Use to spawn default green grass"
   },
   {
     "ID": 90,
-    "CodeName": "FARM",
     "Name": "Farm",
+    "CodeName": "FARM",
     "Category": "Farming",
     "TagColor": "0,255,42,255",
     "Description": "Denotes area where player can till, farm, etc..."
   },
   {
     "ID": 52,
-    "CodeName": "REFLECTION",
     "Name": "Relfection",
+    "CodeName": "REFLECTION",
     "Category": "Lighting",
     "TagColor": "150,175,255,255",
     "Description": "Planar reflective mirror or floor surface"
   },
   {
     "ID": 21,
-    "CodeName": "WARP",
     "Name": "Warp",
+    "CodeName": "WARP",
     "Category": "Transitions",
+    "TagColor": "200,200,200,255",
+    "Description": ""
+  },
+  {
+    "ID": 110,
+    "CodeName": "CHOP",
+    "Name": "CHOPPABLE",
+    "Category": "Tool Interaction",
+    "TagColor": "200,200,200,255",
+    "Description": ""
+  },
+  {
+    "ID": 111,
+    "CodeName": "MINE",
+    "Name": "MINEABLE",
+    "Category": "Tool Interaction",
+    "TagColor": "200,200,200,255",
+    "Description": ""
+  },
+  {
+    "ID": 112,
+    "CodeName": "DIG",
+    "Name": "DIGGABLE",
+    "Category": "Tool Interaction",
     "TagColor": "200,200,200,255",
     "Description": ""
   }
