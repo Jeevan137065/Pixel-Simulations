@@ -1,11 +1,8 @@
-﻿using Pixel_Simulations.Data;
+﻿using Microsoft.Xna.Framework;
+using Pixel_Simulations.Data;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
 
 namespace Pixel_Simulations
 {
@@ -22,7 +19,7 @@ namespace Pixel_Simulations
             _entityManager = entityManager;
             _bus = bus;
 
-            // Register all game actions
+            // Register game actions
             _bus.Subscribe<PlaceAutoTileGameCommand>(OnPlaceAutoTile);
             _bus.Subscribe<PlacePhysicalItemGameCommand>(OnPlacePhysicalItem);
             _bus.Subscribe<RemovePlacedItemGameCommand>(OnRemovePlacedItem);
@@ -44,24 +41,26 @@ namespace Pixel_Simulations
             var ruleset = cmd.Ruleset;
             if (ruleset == null || _state.CurrentMap == null) return;
 
-            // 1. Get or create the specific layer defined by this ruleset (e.g. "Flooring", "Fences", "Paths")
             string targetLayerName = !string.IsNullOrEmpty(ruleset.TargetLayer) ? ruleset.TargetLayer : "Flooring";
             var targetLayer = GetOrCreateTileLayer(targetLayerName, insertAbove: "Ground");
 
-            // 2. Ensure atlas is registered with TilesetManager
             EnsureAtlasRegistered(ruleset.TargetAtlas);
 
-            // 3. Place initial seed tile and run the pin solver
             targetLayer.PlaceTile(cmd.TargetCell, new TileInfo(ruleset.TargetAtlas, 0, 0));
             AutoTilePinSolver.RefreshNeighbors(targetLayer, cmd.TargetCell, ruleset);
 
-            // 4. Deduct item from inventory
             if (cmd.SourceStack != null)
             {
                 cmd.SourceStack.Count--;
                 if (cmd.SourceStack.Count <= 0 && cmd.Player != null)
                     cmd.Player.Inventory.Slots[cmd.Player.Inventory.SelectedSlot] = null;
             }
+
+            _bus.Publish(new ItemPlacedGameCommand
+            {
+                ItemID = 0,
+                WorldPosition = new Vector2(cmd.TargetCell.X * 16 + 8, cmd.TargetCell.Y * 16 + 8)
+            });
         }
 
         private void OnPlacePhysicalItem(PlacePhysicalItemGameCommand cmd)
@@ -89,6 +88,12 @@ namespace Pixel_Simulations
                 if (cmd.SourceStack.Count <= 0 && _state.Player != null)
                     _state.Player.Inventory.Slots[_state.Player.Inventory.SelectedSlot] = null;
             }
+
+            _bus.Publish(new ItemPlacedGameCommand
+            {
+                ItemID = cmd.ItemID,
+                WorldPosition = cmd.WorldPosition
+            });
         }
 
         private void OnRemovePlacedItem(RemovePlacedItemGameCommand cmd)
@@ -113,6 +118,12 @@ namespace Pixel_Simulations
 
             tilledLayer.PlaceTile(cmd.TargetCell, new TileInfo("Farm", InteractionEngine.TILE_TILLED_DIRT));
             _state.Debug_LastCommand = "Tilled Soil (ID 2)";
+
+            _bus.Publish(new SoilTilledGameCommand
+            {
+                Cell = cmd.TargetCell,
+                WorldPosition = new Vector2(cmd.TargetCell.X * 16 + 8, cmd.TargetCell.Y * 16 + 8)
+            });
         }
 
         private void OnWaterSoil(WaterSoilGameCommand cmd)
@@ -125,7 +136,14 @@ namespace Pixel_Simulations
                 tilledLayer.PlaceTile(cmd.TargetCell, new TileInfo("Farm", InteractionEngine.TILE_WATERED_DIRT));
                 var plant = _state.ActiveSave.ActivePlants.FirstOrDefault(p => p.SoilCell == cmd.TargetCell);
                 if (plant != null) plant.IsWateredToday = true;
+
                 _state.Debug_LastCommand = "Watered Soil (ID 3)";
+
+                _bus.Publish(new SoilWateredGameCommand
+                {
+                    Cell = cmd.TargetCell,
+                    WorldPosition = new Vector2(cmd.TargetCell.X * 16 + 8, cmd.TargetCell.Y * 16 + 8)
+                });
             }
         }
 
@@ -149,8 +167,15 @@ namespace Pixel_Simulations
             {
                 cmd.SeedStack.Count--;
                 if (cmd.SeedStack.Count <= 0 && _state.Player != null)
-                    _state.Player.Inventory.Slots[_state.Player.Inventory.SelectedSlot] = null;
+                    cmd.Player.Inventory.Slots[_state.Player.Inventory.SelectedSlot] = null;
             }
+
+            _bus.Publish(new SeedPlantedGameCommand
+            {
+                Cell = cmd.TargetCell,
+                WorldPosition = cmd.SnapPosition,
+                PlantDef = cmd.PlantDef
+            });
         }
 
         private void OnHarvestPlant(HarvestPlantGameCommand cmd)
@@ -187,6 +212,12 @@ namespace Pixel_Simulations
             }
 
             _entityManager.RebuildStaticSprites(_state);
+
+            _bus.Publish(new PlantHarvestedGameCommand
+            {
+                Plant = plant,
+                WorldPosition = plant.Position
+            });
         }
 
         private void OnGrowPlant(GrowPlantGameCommand cmd)
@@ -218,36 +249,6 @@ namespace Pixel_Simulations
             _entityManager.RebuildStaticSprites(_state);
         }
 
-        // ==========================================================
-        // LAYER & ATLAS HELPER METHODS
-        // ==========================================================
-
-        private TileLayer GetOrCreateTileLayer(string layerName, string insertAbove = "Ground")
-        {
-            var layer = _state.CurrentMap.Layers.OfType<TileLayer>().FirstOrDefault(l => l.Name.Equals(layerName, StringComparison.OrdinalIgnoreCase));
-            if (layer == null)
-            {
-                layer = new TileLayer(layerName);
-                int groundIdx = _state.CurrentMap.Layers.FindIndex(l => l.Name.Equals(insertAbove, StringComparison.OrdinalIgnoreCase));
-                // In the Count - 1 down to 0 loop, smaller index renders on top
-                int insertIdx = groundIdx >= 0 ? groundIdx : 0;
-                _state.CurrentMap.Layers.Insert(insertIdx, layer);
-            }
-            return layer;
-        }
-
-        private void EnsureAtlasRegistered(string atlasName)
-        {
-            if (!_state.TilesetManager._tileSets.ContainsKey(atlasName))
-            {
-                _state.Assets.LoadAtlas(atlasName, AtlasType.Tile);
-                var tex = _state.Assets.GetAtlas(atlasName);
-                if (tex != null)
-                {
-                    _state.TilesetManager.RegisterTileSet(new TileSet(atlasName, tex, 16, _state._gd));
-                }
-            }
-        }
         private void OnChopObject(ChopObjectGameCommand cmd)
         {
             var entity = cmd.TargetEntity;
@@ -261,13 +262,9 @@ namespace Pixel_Simulations
             // ==========================================================
             if (hasStumpLayer && !isAlreadyChopped)
             {
-                // Initialize health on first strike
                 if (entity.CurrentHealth <= 0)
-                {
                     entity.CurrentHealth = entity.GetInt("MaxHealth", 5);
-                }
 
-                // Damage depends on tool tier from ItemManager.html
                 int damage = 1;
                 if (cmd.ToolItem != null)
                 {
@@ -277,9 +274,16 @@ namespace Pixel_Simulations
                 }
 
                 entity.CurrentHealth -= damage;
-
-                // Trigger elastic decaying hit shake
                 _entityManager.TriggerHitShake(entity, cmd.Player.Position.X);
+
+                // Publish Granular Tree Hit Event
+                _bus.Publish(new TreeHitGameCommand
+                {
+                    Entity = entity,
+                    Tool = cmd.ToolItem,
+                    Position = entity.Position,
+                    RemainingHealth = entity.CurrentHealth
+                });
 
                 if (entity.CurrentHealth > 0)
                 {
@@ -287,18 +291,24 @@ namespace Pixel_Simulations
                     return;
                 }
 
-                // --- TREE FELLED ---
-                // 1. Convert standing entity to Stump on the map
+                // Publish Granular Tree Fell Event
+                float fallDir = (cmd.Player != null && cmd.Player.Position.X > entity.Position.X) ? -1f : 1f;
+                _bus.Publish(new TreeFellGameCommand
+                {
+                    Entity = entity,
+                    Tool = cmd.ToolItem,
+                    Position = entity.Position,
+                    Direction = fallDir
+                });
+
                 entity.BaseData.Properties["Chopped"] = new MapProperty(PropertyType.Boolean, "True");
                 _entityManager.RefreshEntityVisuals(entity.BaseData.ID, _state);
-
-                // 2. Launch physical falling canopy arc (Awards loot on ground landing)
                 _entityManager.SpawnFallingTree(entity, cmd.ToolItem, cmd.Player, _state);
 
                 _state.Debug_LastCommand = $"Timber! {entity.BaseData.Name} fell!";
             }
             // ==========================================================
-            // 2. STUMP REMOVAL (Clearing the remaining Base layer)
+            // 2. STUMP REMOVAL
             // ==========================================================
             else
             {
@@ -319,10 +329,46 @@ namespace Pixel_Simulations
                 _state.Debug_LastCommand = $"Cleared stump {entity.BaseData.Name}! {lootSummary}";
             }
         }
+
         private void OnMineObject(MineObjectGameCommand cmd)
         {
             var entity = cmd.TargetEntity;
             if (entity == null || entity.BaseData == null) return;
+
+            if (entity.CurrentHealth <= 0)
+                entity.CurrentHealth = entity.GetInt("MaxHealth", 4);
+
+            int damage = 1;
+            if (cmd.ToolItem != null)
+            {
+                if (cmd.ToolItem.HasToolGrade("experienced")) damage = 2;
+                else if (cmd.ToolItem.HasToolGrade("pro")) damage = 3;
+                else if (cmd.ToolItem.HasToolGrade("master")) damage = 4;
+            }
+
+            entity.CurrentHealth -= damage;
+            _entityManager.TriggerHitShake(entity, cmd.Player.Position.X);
+
+            _bus.Publish(new RockHitGameCommand
+            {
+                Entity = entity,
+                Tool = cmd.ToolItem,
+                Position = entity.Position,
+                RemainingHealth = entity.CurrentHealth
+            });
+
+            if (entity.CurrentHealth > 0)
+            {
+                _state.Debug_LastCommand = $"Mining {entity.BaseData.Name}! (HP: {entity.CurrentHealth})";
+                return;
+            }
+
+            _bus.Publish(new RockBrokenGameCommand
+            {
+                Entity = entity,
+                Tool = cmd.ToolItem,
+                Position = entity.Position
+            });
 
             _state.ActiveSave.DestroyedBaseIDs.Add(entity.BaseData.ID);
             _entityManager.RemoveEntity(entity.BaseData.ID);
@@ -333,7 +379,6 @@ namespace Pixel_Simulations
                     _state.ActiveSave.DestroyedBaseIDs.Add(link.TargetID);
             }
 
-            // Systematically award mining loot (stone, ore, gems)
             string lootSummary = _state.LootManager.AwardLoot(entity, cmd.ToolItem, "Mine", cmd.Player);
 
             _state.Physics.LoadMapData(_state.CurrentMap, _state.PrefabManager);
@@ -356,17 +401,30 @@ namespace Pixel_Simulations
             _state.Debug_LastCommand = $"Dug up {entity.BaseData.Name}!";
         }
 
-        private void AwardMaterial(string materialTag, int count, NewPlayer player)
+        private TileLayer GetOrCreateTileLayer(string layerName, string insertAbove = "Ground")
         {
-            if (player == null || count <= 0) return;
+            var layer = _state.CurrentMap.Layers.OfType<TileLayer>().FirstOrDefault(l => l.Name.Equals(layerName, StringComparison.OrdinalIgnoreCase));
+            if (layer == null)
+            {
+                layer = new TileLayer(layerName);
+                int groundIdx = _state.CurrentMap.Layers.FindIndex(l => l.Name.Equals(insertAbove, StringComparison.OrdinalIgnoreCase));
+                int insertIdx = groundIdx >= 0 ? groundIdx : 0;
+                _state.CurrentMap.Layers.Insert(insertIdx, layer);
+            }
+            return layer;
+        }
 
-            // 1. Look for an item matching this material tag in items.json
-            var matchingItem = _state.ItemManager.Items.Values.FirstOrDefault(i =>
-                i.ItemTags != null && i.ItemTags.Any(t => t.Equals(materialTag, StringComparison.OrdinalIgnoreCase)) ||
-                i.Name.IndexOf(materialTag, StringComparison.OrdinalIgnoreCase) >= 0);
-
-            int itemId = matchingItem != null ? matchingItem.ID : 0;
-            player.Inventory.AddItem(itemId, count, _state.ItemManager);
+        private void EnsureAtlasRegistered(string atlasName)
+        {
+            if (!_state.TilesetManager._tileSets.ContainsKey(atlasName))
+            {
+                _state.Assets.LoadAtlas(atlasName, AtlasType.Tile);
+                var tex = _state.Assets.GetAtlas(atlasName);
+                if (tex != null)
+                {
+                    _state.TilesetManager.RegisterTileSet(new TileSet(atlasName, tex, 16, _state._gd));
+                }
+            }
         }
     }
 }

@@ -370,12 +370,11 @@ namespace Pixel_Simulations.UI
             IsHovered = AbsoluteBounds.Contains(input.MouseWindowPosition);
 
             // Request Focus on Click
-            if (IsHovered && input.IsNewLeftClick)
+            if (IsFocused)
             {
-                // We will handle global focus setting in EditorUI
-                return true;
+                HandleTyping(input);
             }
-            if (IsFocused) HandleTyping(input);
+
             if (_wasFocused && !IsFocused)
             {
                 OnSubmit?.Invoke(Text);
@@ -436,8 +435,12 @@ namespace Pixel_Simulations.UI
         {
             if (key >= Keys.A && key <= Keys.Z) return isUpper ? (char)key : char.ToLower((char)key);
             if (key >= Keys.D0 && key <= Keys.D9) return shift ? GetSymbol(key) : (char)key;
+
+            // NEW: Support Numpad keys (0 - 9)
+            if (key >= Keys.NumPad0 && key <= Keys.NumPad9) return (char)('0' + (key - Keys.NumPad0));
+
             if (key == Keys.Space) return ' ';
-            if (key == Keys.OemMinus) return shift ? '_' : '-';
+            if (key == Keys.OemMinus || key == Keys.Subtract) return shift ? '_' : '-';
             if (key == Keys.OemComma) return ',';
             return '\0';
         }

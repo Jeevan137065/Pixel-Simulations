@@ -159,17 +159,20 @@ namespace Pixel_Simulations
             if (drops.Count == 0 || player == null) return "No items gathered.";
 
             var summary = new List<string>();
+            Vector2 spawnOrigin = target != null ? target.Position : (player != null ? player.Position : Vector2.Zero);
+
             foreach (var stack in drops)
             {
-                int remaining = player.Inventory.AddItem(stack.ItemID, stack.Count, _state.ItemManager);
-                int added = stack.Count - remaining;
+                // 1. Pop items physically into the world
+                float angle = (float)(_random.NextDouble() * MathHelper.TwoPi);
+                float speed = (float)_random.Next(60, 140);
+                Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed;
+
+                _state.DropItemInWorld(stack.ItemID, stack.Count, spawnOrigin, velocity);
 
                 var itemDef = _state.ItemManager.GetItem(stack.ItemID);
                 string itemName = itemDef != null ? itemDef.Name : $"Item #{stack.ItemID}";
-                if (added > 0)
-                {
-                    summary.Add($"+{added}x {itemName}");
-                }
+                summary.Add($"{stack.Count}x {itemName}");
                 System.Diagnostics.Debug.WriteLine($"[LootManager] Giving Loot {summary}");
             }
             return string.Join(", ", summary);

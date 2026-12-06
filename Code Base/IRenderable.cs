@@ -88,6 +88,40 @@ namespace Pixel_Simulations
             string val = GetProperty(key, null);
             return (val != null) ? (val.Equals("True", StringComparison.OrdinalIgnoreCase) || val == "1") : fallback;
         }
+        public RectangleF GetTrunkHitbox()
+        {
+            if (Prefab == null) return RectangleF.Empty;
+
+            // 1. Configured dimensions from template or properties
+            int tw = GetInt("TrunkWidth", 0);
+            int th = GetInt("TrunkHeight", 0);
+
+            // 2. Auto-detect from 'Trunk' or 'Base' layer if unconfigured
+            if (tw <= 0 || th <= 0)
+            {
+                if (Prefab.AlternateStates.TryGetValue("Trunk", out var trunkLayer))
+                {
+                    tw = Math.Max(16, trunkLayer.SourceRect.Width);
+                    th = Math.Max(24, trunkLayer.SourceRect.Height);
+                }
+                else if (Prefab.AlternateStates.TryGetValue("Base", out var baseLayer))
+                {
+                    tw = Math.Max(16, baseLayer.SourceRect.Width);
+                    th = Math.Max(20, baseLayer.SourceRect.Height);
+                }
+                else
+                {
+                    tw = Math.Max(16, (int)(Prefab.CanvasSize.X * 0.35f));
+                    th = Math.Max(24, (int)(Prefab.CanvasSize.Y * 0.30f));
+                }
+            }
+
+            // Anchored to ground pivot (feet)
+            float x = Position.X - (tw / 2f);
+            float y = Position.Y - th;
+
+            return new RectangleF(x, y, tw, th);
+        }
     }
 
     public class CachedRenderRegion

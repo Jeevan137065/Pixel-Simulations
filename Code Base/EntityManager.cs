@@ -141,6 +141,12 @@ namespace Pixel_Simulations
                 float gravityCurve = progress * progress * progress;
                 tree.Rotation = gravityCurve * (MathHelper.PiOver2 * tree.Direction);
 
+                state.Bus.Publish(new TreeImpactGameCommand
+                {
+                    Entity = tree.SourceEntity,
+                    Position = tree.Position
+                });
+
                 // Ground Impact Slam
                 if (progress >= 1.0f)
                 {

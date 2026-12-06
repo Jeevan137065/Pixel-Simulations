@@ -14,12 +14,23 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Assets\Animations\Hero.char" />
+    <None Remove="Content\Base.png" />
+    <None Remove="Content\BasiR.png" />
+    <None Remove="Content\BodySheet.png" />
     <None Remove="Content\CleanZoom.fx" />
     <None Remove="Content\DebugChannel.fx" />
+    <None Remove="Content\Farm.png" />
+    <None Remove="Content\GrassBlade.png" />
+    <None Remove="Content\GrassBlade_n.png" />
+    <None Remove="Content\Items.png" />
     <None Remove="Content\PaletteSwap.fx" />
+    <None Remove="Content\Player.png" />
+    <None Remove="Content\Player_large.png" />
+    <None Remove="Content\Player_n.png" />
     <None Remove="Content\ReflectionShader.fx" />
     <None Remove="Content\StillWater.fx" />
     <None Remove="Content\Test.fx" />
+    <None Remove="Content\Wild.png" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Icon.ico" />

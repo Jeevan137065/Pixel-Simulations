@@ -239,7 +239,13 @@ namespace Pixel_Simulations
                 CurrentState = PlayerState.Idle; // Return to Idle state
             }
         }
-
+        public void StopMoving()
+        {
+            TargetWalkPos = null;
+            PendingInteraction = null;
+            Velocity = Vector2.Zero;
+            CurrentState = PlayerState.Idle;
+        }
         private void UpdateDrawOrder()
         {
             _bodyParts.Sort((a, b) =>

@@ -63,13 +63,13 @@ namespace Pixel_Simulations
         {
             var keyboardState = Keyboard.GetState();
             bool isAlt = keyboardState.IsKeyDown(Keys.LeftControl);
-            var frame = _state._fKeyPressedLastFrame;
+            
             _state.GameCamera.Follow(_state.Player.Position, 1f, gameTime);
 
             // Block HUD test triggers when holding Alt (so Alt+M / Alt+B don't collide)
             if (!isAlt)
             {
-                if (keyboardState.IsKeyDown(Keys.M) && !frame)
+                if (keyboardState.IsKeyDown(Keys.M))
                 {
                     string[] testMessages = {
                         "System: Save <c:Green>Completed</c>.",
@@ -80,21 +80,17 @@ namespace Pixel_Simulations
                     string randomMsg = testMessages[new Random().Next(testMessages.Length)];
                     HUD.AddMessage(randomMsg, duration: 4f, scale: 1.0f);
                 }
-                if (keyboardState.IsKeyDown(Keys.B) && !frame)
+                if (keyboardState.IsKeyDown(Keys.B))
                 {
                     Random rand = new Random();
                     HUD.SpawnEmote(column: rand.Next(4), row: rand.Next(11), scale: 2.0f);
                 }
-                if (keyboardState.IsKeyDown(Keys.N) && !frame)
+                if (keyboardState.IsKeyDown(Keys.N))
                 {
                     HUD.ShowTitleDrop("THE FORGOTTEN RUINS", "Danger Level: High", TitleMode.TopRight);
                 }
             }
 
-            _state._fKeyPressedLastFrame = keyboardState.IsKeyDown(Keys.M) ||
-                               keyboardState.IsKeyDown(Keys.N) ||
-                               keyboardState.IsKeyDown(Keys.B) ||
-                               keyboardState.IsKeyDown(Keys.K); 
             HUD.Update(gameTime);
         }
         private void BuildReflectionCache()
@@ -257,10 +253,15 @@ namespace Pixel_Simulations
                 .SelectMany(l => l.Objects.OfType<ModularBuildingInstance>())
                 .ToList() ?? new List<ModularBuildingInstance>();
 
+            var pixelTex = pt.GetPixelTexture(false);
+
+            // =========================================================================
+            // 1. OUTDOOR / EXTERIOR RENDERING PASS
+            // =========================================================================
             if (!_state.IsInsideBuilding)
             {
+                // A. Tile Albedo & Floor Plates
                 _pipeline.Begin(RenderLayer.Albedo, Color.Transparent, _state.GameCamera);
-
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: _state.GameCamera.NativeTransform);
                 _mapRenderer.Draw(spriteBatch, LayerType.Tile);
 
@@ -270,7 +271,7 @@ namespace Pixel_Simulations
                 }
                 spriteBatch.End();
 
-                // Terrain Normal Pass
+                // B. Terrain Normals & Entity Normals
                 _pipeline.Begin(RenderLayer.Normal, new Color(128, 128, 255, 255), _state.GameCamera);
                 _depthRenderer.DrawChunks(spriteBatch, _state.TerrainNormalChunks, streamBounds, _state.GameCamera, BlendState.Opaque, Color.White, _state.MaskOffset);
                 _state._entityManager.DrawNormalPass(_pipeline._graphicsDevice, _state.GameCamera, _state.Assets, useParallax, strength, _state._entityManager._drawList);
@@ -282,25 +283,38 @@ namespace Pixel_Simulations
                 }
                 spriteBatch.End();
 
-                // Dynamic Entities Pass
+                // C. Dynamic Entities & Falling Trees
                 _pipeline.Begin(RenderLayer.Dynamic, Color.Transparent, _state.GameCamera);
                 _state._entityManager.DrawAlbedoPass(_pipeline._graphicsDevice, _state.GameCamera, useParallax, strength, _state._entityManager._drawList, _state.Weather, gameTime);
 
+                // D. Floating Dropped Items (OUTDOORS ONLY) & Exterior Modular Buildings
                 spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, _state.GameCamera.SimTransform);
+
+                foreach (var dropped in _state.ActiveSave.DroppedItems)
+                {
+                    if (!dropped.IsIndoors) // Filter: Exterior items only
+                    {
+                        dropped.Draw(spriteBatch, _state, pixelTex);
+                    }
+                }
+
                 foreach (var bldg in modularBuildings)
                 {
                     ModularBuildingRenderer.DrawBuildingDynamicGame(spriteBatch, bldg, _state.Assets, celestial, _state.Player.Foot.Y);
                 }
                 spriteBatch.End();
 
-                // FIX: Grass tests depth against the consolidated RenderLayer.Depth buffer!
+                // E. Grass Geometry
                 _pipeline.Begin(RenderLayer.Dynamic, null, _state.GameCamera);
                 _state.Grass.Draw(_state.GameCamera, _pipeline.GetRenderTarget(RenderLayer.Depth), _state.Weather);
             }
+            // =========================================================================
+            // 2. INDOOR / INTERIOR STORY CUTAWAY PASS
+            // =========================================================================
             else
             {
+                // A. Interior Floor Plates
                 _pipeline.Begin(RenderLayer.Albedo, new Color(12, 14, 18), _state.GameCamera);
-
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: _state.GameCamera.NativeTransform);
                 foreach (var bldg in modularBuildings.Where(b => b.IsPlayerInside))
                 {
@@ -308,15 +322,29 @@ namespace Pixel_Simulations
                 }
                 spriteBatch.End();
 
+                // B. Interior Dynamic Fixtures & Cutaways
                 _pipeline.Begin(RenderLayer.Dynamic, Color.Transparent, _state.GameCamera);
 
+                // Floating Dropped Items (INDOORS ONLY)
                 spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, _state.GameCamera.SimTransform);
+
+                string activeBldgId = _state.ActiveBuildingInterior?.BaseData?.ID;
+                foreach (var dropped in _state.ActiveSave.DroppedItems)
+                {
+                    // Filter: Indoor items matching active room
+                    if (dropped.IsIndoors && (string.IsNullOrEmpty(activeBldgId) || dropped.BuildingID == activeBldgId))
+                    {
+                        dropped.Draw(spriteBatch, _state, pixelTex);
+                    }
+                }
+
                 foreach (var bldg in modularBuildings.Where(b => b.IsPlayerInside))
                 {
                     ModularBuildingRenderer.DrawBuildingDynamicGame(spriteBatch, bldg, _state.Assets, celestial, _state.Player.Foot.Y);
                 }
                 spriteBatch.End();
 
+                // C. Interior Character & Props
                 var interiorSprites = _state._entityManager._drawList.Where(s =>
                     s.AtlasName == "Player" ||
                     (_state.ActiveBuildingInterior != null && s.Position == _state.ActiveBuildingInterior.Position)
@@ -440,7 +468,7 @@ namespace Pixel_Simulations
             }
 
             // 2. PHYSICAL COLLISION BARRIERS
-            if (_state.DebugPool.ContainsKey(GameBool.ShowCollision) && _state.DebugPool[GameBool.ShowCollision])
+            if (_state.DebugPool[GameBool.ShowCollision])
             {
                 if (_state.CurrentMap != null)
                 {
@@ -487,7 +515,10 @@ namespace Pixel_Simulations
                         }
                     }
                 }
-
+                if (_state.Player != null && (_state.IsDebug(GameBool.ShowPlayerBounds) || _state.IsDebug(GameBool.ShowCollision)))
+                {
+                    spriteBatch.DrawCircle(_state.Player.Foot, _state.PlayerMagnetRadius, 32, Color.CornflowerBlue * 0.6f, lineThick);
+                }
                 if (_state.Player != null)
                 {
                     spriteBatch.FillRectangle(_state.Player.FootBounds, Color.LimeGreen * 0.4f);

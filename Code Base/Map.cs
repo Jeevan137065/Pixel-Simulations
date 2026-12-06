@@ -123,6 +123,8 @@ namespace Pixel_Simulations.Data
         [JsonProperty] public List<PlacedItemObject> PlacedItems { get; set; } = new List<PlacedItemObject>();
 
         [JsonProperty] public List<PlantInstance> ActivePlants { get; set; } = new List<PlantInstance>(); // NEW
+
+        [JsonProperty] public List<DroppedItemInstance> DroppedItems { get; set; } = new List<DroppedItemInstance>(); // NEW
     }
 
     public static class MapSerializer
